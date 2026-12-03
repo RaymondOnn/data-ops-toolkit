@@ -16,3 +16,9 @@ terraform_caller_arn = "arn:aws:iam::000000000000:user/local-developer"
 
 github_org  = "your-github-user-or-org"
 github_repo = "your-repo-name"
+
+
+clickhouse_user     = "default"
+clickhouse_password = "password"
+aws_access_key      = "test"
+aws_secret_key      = "test"

@@ -1,6 +1,7 @@
 .tmp/
 **/.terraform/
+**.tfvars
 *.tfstate
-*.tfstate.backup
+*.tfstate.*
 .terraform.lock.hcl   # optional: commit this for reproducibility
 **/keys

@@ -31,11 +31,17 @@ module "ingestion" {
   # gitignored.
   secrets = {
     "ingestion/database/clickhouse" = {
-      value       = jsonencode({ user = "default", password = "password" })
+      value       = jsonencode({
+        user     = var.clickhouse_user
+        password = var.clickhouse_password
+      })
       description = "Local ClickHouse credentials"
     }
     "local/s3/credentials" = {
-      value       = jsonencode({ key = "test", secret_key = "test" })
+      value       = jsonencode({
+        key = var.aws_access_key,
+        secret_key = var.aws_secret_key
+      })
       description = "Static S3 credentials for local development"
     }
   }

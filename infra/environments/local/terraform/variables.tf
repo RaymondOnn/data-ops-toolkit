@@ -42,3 +42,24 @@ variable "tags" {
   description = "Common tags applied to all resources"
   default     = {}
 }
+
+variable "clickhouse_user" {
+  type      = string
+  default   = "default"
+  sensitive = false
+}
+
+variable "clickhouse_password" {
+  type      = string
+  sensitive = true
+}
+
+variable "aws_access_key" {
+  type      = string
+  sensitive = true
+}
+
+variable "aws_secret_key" {
+  type      = string
+  sensitive = true
+}
