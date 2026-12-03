@@ -15,7 +15,7 @@ jobs:
     outputs:
       release_id: ${{ steps.gen_id.outputs.release_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download Artifacts
         uses: actions/download-artifact@v4
@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }} # 🛑 Approval Gate triggers here
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download Artifacts
         uses: actions/download-artifact@v4

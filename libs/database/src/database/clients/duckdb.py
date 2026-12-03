@@ -134,23 +134,28 @@ class DuckDBClient(DBClient):
         params: Any = None,
         chunk_size: int | None = None,
     ) -> Generator[pa.RecordBatch, None, None]:
-        """Execute SQL eagerly, stream results as Arrow RecordBatches.
+        """Execute SQL, stream results as Arrow RecordBatches.
 
-        The SQL is executed at call time on an *isolated cursor*, so:
-          - syntax/permission errors raise from `query(...)` itself
-          - other threads' `command()` / `query()` calls cannot invalidate
-            this reader mid-iteration
-        Iteration streams batches; `chunk_size` bounds rows per batch.
+        Uses con.sql() to create a relation (the 2.0 way). Parameters are
+        bound via a separate execute() on a cursor, then the query is
+        re-run through con.sql() — or, if no params, directly.
+
+        For parameterized queries, we bind params on a cursor and then
+        read the cursor's result set row-by-row into Arrow. This is the
+        only way to get parameter binding with the relational API in 2.0.
         """
-        with self._lock:
-            cursor = self.conn.cursor()  # independent query state
-        if params is None:
-            cursor.execute(sql)
-        else:
-            cursor.execute(sql, params)
+        batch_size = chunk_size if chunk_size is not None else 131072
 
-        fetch_kwargs = {"rows_per_batch": chunk_size} if chunk_size is not None else {}
-        reader = cursor.fetch_record_batch(**fetch_kwargs)
+        if params is None:
+            with self._lock:
+                rel = self.conn.sql(sql)
+            reader = rel.to_arrow_reader(batch_size=batch_size)
+            return _iter_reader(reader, _hold=rel)
+
+        with self._lock:
+            cursor = self.conn.cursor()
+            cursor.execute(sql, params)
+        reader = cursor.to_arrow_reader(batch_size=batch_size)
         return _iter_reader(reader, _hold=cursor)
 
     # ------------------------------------------------------------------

@@ -73,7 +73,7 @@ jobs:
       ssh_host:        ${{ steps.p.outputs.ssh_host }}
       ssh_port:        ${{ steps.p.outputs.ssh_port }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 1 }
 
       - id: p

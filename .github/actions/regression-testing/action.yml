@@ -3,7 +3,7 @@ jobs:
     runs-on: ubuntu-latest
     stages:
       - name: Checkout Current Branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: current
 
@@ -14,7 +14,7 @@ jobs:
         run: cd current && uv run apps/ingestion/main.py
 
       - name: Checkout Main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           path: main

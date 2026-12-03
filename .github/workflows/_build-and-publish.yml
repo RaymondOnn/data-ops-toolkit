@@ -50,7 +50,7 @@ jobs:
     runs-on: self-hosted
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Ensure build tools
         uses: ./.github/actions/ensure-bash-commands

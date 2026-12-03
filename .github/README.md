@@ -116,10 +116,10 @@ apps/
   ingestion/{src,pyproject.toml}
   transformation/{src,pyproject.toml}
 cicd/
-  python.version
   uv.version
 shared/
 uv.lock
+.python-version
 
 ```
 
@@ -202,7 +202,7 @@ If you use AWS with OIDC, **do not set** `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCES
 
 ### 7. Add prerequisite files
 
-- `cicd/python.version` — e.g. `3.11`
+- `.python-version` — e.g. `3.11`
 - `cicd/uv.version` — e.g. `0.5.14`
 
 If you run `uv sync` (default in the `python-env` composite), the repo root needs `pyproject.toml` and `uv.lock`.
@@ -542,7 +542,7 @@ Actions → Deploy Pipeline → Run workflow → force_build: true
 | `.github/actions/build-pex` | Composite: build `deps.pex` + `<app>.pex`. |
 | `.github/actions/python-env` | Composite: Python + uv, with `skip-sync`. |
 | `.github/actions/setup-ssh` | Composite: write key, add host to `known_hosts`. |
-| `cicd/python.version` | Python version for runners. |
+| `.python-version` | Python version for runners. |
 | `cicd/uv.version` | `uv` version for runners. |
 
 ---

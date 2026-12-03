@@ -27,7 +27,7 @@ jobs:
       AWS_DEFAULT_REGION: ap-southeast-1
       LOCALSTACK_INTERNAL_URL: "http://host.docker.internal:4566" # For potential post-rollback checks
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Make SSH Verification Script Executable
         run: chmod +x ./scripts/verify_ssh.sh

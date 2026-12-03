@@ -8,7 +8,7 @@ dependencies = [
     "oracledb",
     "adbc-driver-snowflake",
     "adbc-driver-postgresql",
-    "duckdb",
+    "duckdb>=2.0",
 ]
 requires-python = ">=3.11"
 

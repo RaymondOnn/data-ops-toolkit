@@ -30,7 +30,7 @@ jobs:
     environment: ${{ inputs.environment }}
     steps:
       - name: Checkout Local Actions
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           sparse-checkout: .github/actions
           sparse-checkout-cone-mode: false

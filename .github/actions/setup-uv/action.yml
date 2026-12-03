@@ -5,7 +5,7 @@ inputs:
   python-version-file:
     description: 'Path to file containing Python version'
     required: false
-    default: 'cicd/python.version'
+    default: '.python-version'
   uv-version:
     description: 'uv version (direct or from file)'
     required: false
@@ -36,7 +36,7 @@ runs:
         fi
 
     - name: Set up Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@v7
       with:
         python-version-file: ${{ inputs.python-version-file }}
         cache: 'pip'
