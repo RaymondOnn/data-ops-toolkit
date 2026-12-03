@@ -1,7 +1,7 @@
 import threading
 from unittest.mock import MagicMock
 
-from libs.database.pool.base import LockPool
+from database.pool.base import LockPool
 
 
 class TestLockPool:

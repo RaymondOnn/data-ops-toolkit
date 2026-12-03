@@ -1,15 +1,14 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-
-from src.core.models.stages.publish import PublishStage
-from src.core.stages.types import Stage
-from src.utils.exceptions import RollbackRequired
+from ingestion.core.activities.types import ActivityType
+from ingestion.core.models.activities.publish import PublishActivity
+from ingestion.utils.exceptions import RollbackRequired
 
 
 @pytest.fixture
 def publish_stage():
-    return PublishStage(Stage.PUBLISH)
+    return PublishActivity(ActivityType.PUBLISH)
 
 
 @pytest.fixture
@@ -42,7 +41,7 @@ def test_publish_pre_flight_missing_write_metadata(publish_stage, mock_publish_t
     with patch("apps.ingestion.src.services.factory.ServiceFactory.get_sink"):
         with pytest.raises(RollbackRequired) as exc:
             publish_stage.pre_flight(mock_publish_task)
-        assert exc.value.target_stage == Stage.WRITE.value
+        assert exc.value.target_stage == ActivityType.WRITE.value
 
 
 def test_publish_execute_success(publish_stage, mock_task, mock_sink):
@@ -59,7 +58,7 @@ def test_publish_execute_success(publish_stage, mock_task, mock_sink):
             "apps.ingestion.src.services.factory.ServiceFactory.get_sink",
             return_value=mock_sink,
         ),
-        patch.object(publish_stage, "_transit", return_value=Stage.ARCHIVE.value),
+        patch.object(publish_stage, "_transit", return_value=ActivityType.ARCHIVE.value),
     ):
         result = publish_stage.execute(mock_task)
 
@@ -72,7 +71,7 @@ def test_publish_execute_success(publish_stage, mock_task, mock_sink):
             expected_count=500,
         )
 
-        assert result == Stage.ARCHIVE.value
+        assert result == ActivityType.ARCHIVE.value
         mock_task.checkpoint.assert_called_once()
 
         # Verify payload results

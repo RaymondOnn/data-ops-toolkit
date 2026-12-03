@@ -1,8 +1,7 @@
 from pathlib import Path
 
 import msgspec
-
-from src.core.strategies.transform.base import TransformContext
+from ingestion.core.strategies.transform.base import TransformContext
 
 
 def test_transform_context_initialization():

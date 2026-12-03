@@ -1,0 +1,63 @@
+x-app-environment: &app-environment
+  AWS_ENDPOINT_URL: http://floci:4566
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  AWS_DEFAULT_REGION: ap-southeast-1
+
+x-app-server: &app-server
+  build:
+    context: ./app-server
+    dockerfile: /Dockerfile.app-server
+  restart: unless-stopped
+  secrets:
+    - ssh_key.pub
+  networks:
+    - local_floci_ntw
+  environment:
+    <<: *app-environment
+
+services:
+  dev-app-server:
+    <<: *app-server
+    container_name: dev-app-server
+    ports: ["2222:22"]
+    volumes:
+      - dev-deploy:/opt/deploy
+    environment:
+      <<: *app-environment
+      ENV_NAME: dev
+
+  test-app-server:
+    <<: *app-server
+    container_name: test-app-server
+    ports: ["2223:22"]
+    volumes:
+      - test-deploy:/opt/deploy
+    environment:
+      <<: *app-environment
+      ENV_NAME: test
+
+  prod-app-server:
+    <<: *app-server
+    container_name: prod-app-server
+    ports: ["2224:22"]
+    volumes:
+      - prod-deploy:/opt/deploy
+    environment:
+      <<: *app-environment
+      ENV_NAME: prod
+
+secrets:
+  ssh_key.pub:
+    file: ../ssh/keys/id_ed25519.pub
+
+
+networks:
+  local_floci_ntw:
+    external: true
+    name: local_floci_ntw
+
+volumes:
+  dev-deploy:
+  test-deploy:
+  prod-deploy:

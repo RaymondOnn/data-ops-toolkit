@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# get-just - Standalone installer for the 'just' command runner.
+# Allows installing 'just' into user space ($HOME/.local/bin) without sudo / root privileges.
+set -euo pipefail
+
+VERSION="${1:-1.38.0}"
+BIN_DIR="${JUST_BIN_DIR:-$HOME/.local/bin}"
+JUST_BIN="$BIN_DIR/just"
+
+install_just() {
+    echo "==> Downloading 'just' (version $VERSION) to $BIN_DIR..."
+    mkdir -p "$BIN_DIR"
+
+    # Use the official installer script restricted to user bin directory
+    curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to "$BIN_DIR" --tag "$VERSION"
+
+    chmod +x "$JUST_BIN"
+    echo "==> 'just' installed successfully: $($JUST_BIN --version)"
+}
+
+# Check if just is already available in PATH
+if command -v just >/dev/null 2>&1; then
+    echo "==> 'just' is already installed at: $(command -v just) ($(just --version))"
+    exit 0
+fi
+
+if [ -x "$JUST_BIN" ]; then
+    echo "==> 'just' is already installed at $JUST_BIN ($($JUST_BIN --version))"
+    exit 0
+fi
+
+install_just

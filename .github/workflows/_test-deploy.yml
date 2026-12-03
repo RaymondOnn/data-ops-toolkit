@@ -1,0 +1,19 @@
+name: Test Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: string
+        default: dev
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment:     ${{ inputs.environment }}
+      commit_sha:      "deadbeef"
+      apps:            '["ingestion"]'
+      artifact_hashes: '{"ingestion":"abc123"}'
+      version_tags:    '{"ingestion":"abc123"}'
+    secrets: inherit

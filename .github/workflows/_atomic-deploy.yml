@@ -1,0 +1,160 @@
+# Name: Atomic Deploy One App
+#
+# Purpose:
+#   Deploy one pre-built app to one host. Atomic symlink swap.
+#   No build, no health check. The workflow succeeds when the swap succeeds.
+#
+# Caller:
+#   cd.yaml. One app per call. max-parallel: 1 at the caller.
+
+name: Atomic Deploy One App
+
+on:
+  workflow_call:
+    inputs:
+      app_name: { required: true, type: string }
+      app_server_dest: { required: true, type: string }
+      artifact_hash: { required: true, type: string }
+      aws_region: { required: true, type: string }
+      commit_sha: { required: true, type: string }
+      environment: { required: true, type: string }
+      keep_releases: { required: true, type: number }
+      # s3_artifacts_prefix: { required: true,  type: string }
+      ssh_host: { required: true, type: string }
+      ssh_port: { required: true, type: number }
+      version_tag: { required: true, type: string }
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Checkout Local Actions
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: false
+
+      - name: Ensure deploy tools
+        uses: ./.github/actions/ensure-bash-commands
+        with:
+          commands: aws rsync jq unzip curl
+
+      - name: Download Artifact from S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ inputs.aws_region }}
+          S3_ENDPOINT_URL: ${{ vars.S3_ENDPOINT_URL }}
+          S3_BUCKET: ${{ vars.S3_BUCKET }}
+          APP: ${{ inputs.app_name }}
+          ARTIFACT_HASH: ${{ inputs.artifact_hash }}
+        run: |
+          mkdir -p ./artifact
+          SRC="s3://${S3_BUCKET}/${APP}/${ARTIFACT_HASH}"
+          ENDPOINT_ARGS=()
+          [ -n "${S3_ENDPOINT_URL:-}" ] && ENDPOINT_ARGS+=(--endpoint-url "$S3_ENDPOINT_URL")
+          aws s3 cp "$SRC" ./artifact --recursive "${ENDPOINT_ARGS[@]}"
+
+      - name: Setup SSH
+        uses: ./.github/actions/setup-ssh
+        with:
+          private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          host: ${{ inputs.ssh_host }}
+          user: ${{ secrets.SSH_USER }}
+          port: ${{ inputs.ssh_port }}
+
+      - name: Rsync to Versioned Dir + Atomic Symlink Swap
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ inputs.ssh_host }}
+          SSH_PORT: ${{ inputs.ssh_port }}
+          APP: ${{ inputs.app_name }}
+          VERSION: ${{ inputs.version_tag }}
+          APP_ROOT: ${{ inputs.app_server_dest }}/${{ inputs.app_name }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          VERSION_DIR="$APP_ROOT/versions/${APP}_${VERSION}"
+          LIVE_LINK="$APP_ROOT/live"
+          TEMP_LINK="$APP_ROOT/live_tmp"
+          TARGET="$SSH_USER@$SSH_HOST"
+          SSH="ssh -p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $TARGET"
+
+          $SSH "mkdir -p '$VERSION_DIR'"
+
+          CURRENT_LIVE=$($SSH "readlink -f '$LIVE_LINK' 2>/dev/null || true")
+          LINK_DEST_ARGS=()
+          if [ -n "$CURRENT_LIVE" ] && $SSH "test -d '$CURRENT_LIVE'" && [ "$CURRENT_LIVE" != "$VERSION_DIR" ]; then
+            LINK_DEST_ARGS+=(--link-dest="$CURRENT_LIVE")
+          fi
+
+          rsync -az --delete \
+            -e "ssh -p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+            "${LINK_DEST_ARGS[@]}" \
+            ./artifact/ "$TARGET:$VERSION_DIR/"
+
+          jq -n \
+            --arg app         "$APP" \
+            --arg version     "$VERSION" \
+            --arg deployed_at "$(date -u +%FT%TZ)" \
+            --arg commit      "$COMMIT_SHA" \
+            '{app:$app, version:$version, deployed_at:$deployed_at, commit:$commit}' \
+            | $SSH "cat > '$VERSION_DIR/release_manifest.json'"
+
+          # rename(2) via mv -Tf: atomic swap.
+          $SSH "ln -sfn '$VERSION_DIR' '$TEMP_LINK' && mv -Tf '$TEMP_LINK' '$LIVE_LINK'"
+
+          echo "PREVIOUS_LIVE=$CURRENT_LIVE" >> "$GITHUB_ENV"
+
+
+      - name: Health Check (via live symlink, with auto-rollback)
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ inputs.ssh_host }}
+          SSH_PORT: ${{ inputs.ssh_port }}
+          APP: ${{ inputs.app_name }}
+          APP_ROOT: ${{ inputs.app_server_dest }}/${{ inputs.app_name }}
+        run: |
+          set -euo pipefail
+
+          : "${APP:?APP must be set}"
+          : "${APP_ROOT:?APP_ROOT must be set}"
+
+          SSH="ssh -p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $SSH_USER@$SSH_HOST"
+
+          # The check goes through the "live" symlink — the same path
+          # production traffic uses. If the swap or the artifact is broken,
+          # this catches it before the workflow succeeds.
+          #
+          # Customize the command per app if "--version" is not enough
+          # (e.g. `<app>.pex health-check --env <env>`).
+          if $SSH "cd '$APP_ROOT/live' && PEX_PATH=./deps.pex python3 ${APP}.pex --version"; then
+            echo "✅ Health check passed for $APP"
+            exit 0
+          fi
+
+          echo "❌ Health check failed for $APP — rolling back to previous version"
+          if [ -n "${PREVIOUS_LIVE:-}" ] && $SSH "test -d '$PREVIOUS_LIVE'"; then
+            $SSH "ln -sfn '$PREVIOUS_LIVE' '$APP_ROOT/live_tmp' && mv -Tf '$APP_ROOT/live_tmp' '$APP_ROOT/live'"
+            echo "✅ Rolled back to $PREVIOUS_LIVE"
+          else
+            echo "⚠️  No previous version to roll back to. Manual investigation required."
+          fi
+          exit 1
+
+      - name: Garbage Collect Old Releases
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ inputs.ssh_host }}
+          SSH_PORT: ${{ inputs.ssh_port }}
+          APP: ${{ inputs.app_name }}
+          APP_ROOT: ${{ inputs.app_server_dest }}/${{ inputs.app_name }}
+          KEEP: ${{ inputs.keep_releases }}
+        run: |
+          set -euo pipefail
+          : "${APP:?APP must be set}"
+          : "${APP_ROOT:?APP_ROOT must be set}"
+          : "${KEEP:?KEEP must be set}"
+          NEXT=$((KEEP + 1))
+          ssh -p "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$SSH_USER@$SSH_HOST" \
+            "cd '$APP_ROOT/versions' && ls -1dt ${APP}_* 2>/dev/null | tail -n +$NEXT | xargs -r rm -rf"

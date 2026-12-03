@@ -1,13 +1,21 @@
-# apps/ingestion/config/test_job/config.yaml
+# apps/ingestion/config/jobs/test_job/config.yaml
+#
+# OmegaConf environment-layered format:
+#   - 'default' keys apply to all environments (merged by the builder)
+#   - named env keys (e.g. 'dev', 'prod') are merged over 'default' by the builder
+#   - Template strings like {job_id}, {dataset_id}, {YYYY} are resolved
+#     by the TemplateEngine, NOT by OmegaConf interpolation.
+#   - Service references (service_ref: <name>) are resolved to connection
+#     dicts by TaskContextBuilder._resolve_service_refs.
 
 # ── Task-level defaults (apply to all datasets in this job) ──────────────────
 default:
   job:
     source:
-      service_ref: mock_data_folder
+      connection: ${services.mock_data_folder}
 
     target:
-      service_ref: clickhouse
+      connection: ${services.clickhouse}
 
     mode: snapshot
 
@@ -18,71 +26,62 @@ default:
             - id: archive_src_files
               type: copy
               from:
-                service_ref: "{job.source.service_ref}"
+                # Source service resolved at hook runtime from ctx.job.source.connection
+                connection: ${services.mock_data_folder}
                 path: sample_orders.csv
-                # path: "@format {this.datasets.orders.extract.object}"
               to:
-                service_ref: s3_archive
-                # path: "{job_id}/{partition_date}/{run_id}/raw/"
-                path: s3://archive-vault/{job_id}/{partition_date}/{run_id}/raw
-              on_failure: abort # abort | warn | skip
+                connection: ${services.s3_archive}
+                path: "s3://archive-vault/${job_id}/${partition_date}/${run_id}/raw"
+              on_failure: abort   # abort | warn | skip
               single_file: true
               timeout_secs:
 
             # - id: cleanup_src_file
             #   type: delete
             #   location: sample_orders.csv
-            #   # location: "@format {this.datasets.orders.extract.object}"
             #   recursive: true
             #   on_failure: warn
 
       write:
         write_strategy: clone
-        working_table: "{dataset.destination}_STG_{YYYY}{MM}{DD}"
-        target: "{dataset.destination}"
-        object: "{upstream.artifact_folder}"         # Auto-binds output from previous step
+        working_table: "${dataset.destination}_STG_${YYYY}${MM}${DD}"
+        target: "${dataset.destination}"
+        object: "{{upstream.artifact_folder}}"       # Auto-binds output from previous step
         column_case_type: lower
         column_case_style: snake
-        expected_count: "{upstream.rows_processed}"
+        expected_count: "{{ upstream.rows_processed }}"
         column_types: {}
         create_table_ddl:
 
       publish:
-        target: "{dataset.destination}"
-        staging_location: "{upstream.staging_artifact}"
-        expected_count: "{upstream.rows_processed}"
-        # staging_location: "@upstream.working_table" # Auto-binds working_table from write step
-
-      archive:
-        enable_archival: true
-        service_ref: "s3_archive"
+        target: "${dataset.destination}"
+        staging_location: "{{upstream.staging_artifact}}"
+        expected_count: "{{upstream.rows_processed}}"
 
     # Job-level feature flag overrides
     feature_flags:
-      archive_first: true # Use case: Archive to S3 before loading to DB
+      archive_first: true    # Use case: Archive to S3 before loading to DB
       benchmark_mode: false
-      experimental_sink_type: null
-      experimental_config: {}
 
-    # ── Datasets (each key = dataset_id, values override job defaults) ─────────
+  # ── Datasets (each key = dataset_id, values override job defaults) ──────────
   datasets:
     orders:
       mode: snapshot
-      update_key: "{dataset.meta_columns.partition_date}"
+      update_key: "${dataset.meta_columns.partition_date}"
       destination: "TEST.ORDERS"
       primary_keys: [order_id]
       meta_columns:
         run_id: "_run_id"
         partition_date: "_partition"
-        source: "_source" # source identifier / file path
+        source: "_source"        # source identifier / file path
         loaded_at: "_created_at_ts"
       steps:
-        - id: extract_{job_id}.{dataset_id}_data
+        - id: "extract_${job_id}_${dataset_id}_data"
           call: extract
           with:
             object: sample_orders.csv
             glob:
-            num_workers: 1 # overrides job-level num_workers if different
+            num_workers: 1   # overrides job-level num_workers if different
             select:
               - order_id as ORDER_ID
               - customer_id AS CUSTOMER_ID
@@ -91,10 +90,10 @@ default:
               - status AS STATUS
               - updated_at AS updated_at
 
-        - id: normalize_{dataset_id}_data
+        - id: "normalize_${dataset_id}_data"
           call: transform
           inputs:
-            extract_orders: "{steps.extract_{job_id}.{dataset_id}_data.artifact_folder}"
+            extract_orders: "{{steps.extract_${job_id}_${dataset_id}_data.artifact_folder}}"
           with:
             steps:
               - id: create_audit_columns
@@ -116,27 +115,23 @@ default:
         - call: write
         - call: publish
 
-        # - id: archive_orders_data
-        #   stage: archive
-        #   service_ref: s3_archive
-        #   hooks:
-        #     post:
-        #       - id: cleanup_archived_files
-        #         type: delete
-        #         location:
-        #           service_ref: s3_archive
-        #   enable_archival: true # per-dataset archival override
-        #   service_ref: "s3_archive"
 
-      # Dataset-level override for cost comparison
+      # Dataset-level feature flag overrides
       feature_flags:
         benchmark_mode: true
-        experimental_sink_type: "snowflake_db"
-        experimental_config:
-          warehouse: "XSMALL"
 
-# ── Environment Overrides (e.g., prod / staging) ─────────────────────────────
-# production:
+# ── Environment Overrides ─────────────────────────────────────────────────────
+# dev:
+#   job:
+#     target:
+#       service_ref: clickhouse
+#   datasets:
+#     orders:
+#       destination: "DEV.ORDERS"
+#       feature_flags:
+#         benchmark_mode: false
+
+# prod:
 #   job:
 #     target:
 #       service_ref: clickhouse_prod

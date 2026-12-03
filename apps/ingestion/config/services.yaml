@@ -1,28 +1,27 @@
-Dynaconf environments=True format:
+# OmegaConf environment-layered format:
 #   - 'default' keys apply to all environments
-#   - named env keys (local, production, etc.) override defaults
+#   - named env keys (local, dev, prod) override defaults
+#   - Use ${env:VAR,fallback} for environment variable resolution
 
-version: "1.0"
-
-# --- Configuration Templates ---
-x-localstack-base: &localstack_base
-  s3_endpoint_url: "http://${LOCALSTACK_HOST:-localhost}:4566"
+# --- Configuration Templates (YAML Anchors) ---
+x-floci-base: &floci_base
+  s3_endpoint_url: "http://${env:FLOCI_HOST,localhost}:4566"
   use_ssl: false
   region: ap-southeast-1
-  sts_endpoint_url: http://${LOCALSTACK_HOST:-localhost}:4566
-  role_arn: arn:aws:iam::000000000000:role/ProdIngestionRole
-  aws_access_key_id: test
-  aws_secret_access_key: secret://AWS_SECRET_ACCESS_KEY
+  sts_endpoint_url: "http://${env:FLOCI_HOST,localhost}:4566"
+  role_arn: arn:aws:iam::000000000000:role/ingestion-local-worker-role
+  aws_access_key: test
+  aws_secret_key: ${secrets.AWS_SECRET_ACCESS_KEY}
   anon: false
 
 x-aws-dev-client: &aws_dev_client
   region: "ap-southeast-1"
-  sts_endpoint_url: "http://${LOCALSTACK_HOST:-localhost}:4566"
+  sts_endpoint_url: "http://${env:FLOCI_HOST,localhost}:4566"
   role_arn: "arn:aws:iam::123456789012:role/DevIngestionRole"
 
 x-aws-prod-client: &aws_prod_client
   region: "ap-southeast-1"
-  sts_endpoint_url: "https://sts.us-west-2.amazonaws.com"
+  sts_endpoint_url: "https://sts.ap-southeast-1.amazonaws.com"
   role_arn: "arn:aws:iam::123456789012:role/ProdIngestionRole"
 
 x-s3-source-base: &s3_source_base
@@ -53,21 +52,21 @@ local:
     host: localhost
     port: 8123
     user: default
-    password: secret://CLICKHOUSE_PASSWORD
+    password: ${secrets.CLICKHOUSE_PASSWORD}
     secure: false
 
 
   s3_source:
-    <<: [*s3_source_base, *localstack_base]
-    url: s3://landing-zone
+    <<: [*s3_source_base, *floci_base]
+    url: s3://ingestion-landing-local
 
   s3_archive:
-    <<: [*s3_archive_base, *localstack_base]
-    url: s3://archive-vault
+    <<: [*s3_archive_base, *floci_base]
+    url: s3://ingestion-archive-local
 
   s3_cas:
-    <<: [*s3_cas_base, *localstack_base]
-    url: s3://cas-vault
+    <<: [*s3_cas_base, *floci_base]
+    url: s3://ingestion-cas-local
 
 dev:
   clickhouse: # Now pointing to a Docker container
@@ -76,7 +75,7 @@ dev:
     host: "localhost"
     port: 8123
     user: "default"
-    password: secret://CLICKHOUSE_PASSWORD
+    password: ${secrets.CLICKHOUSE_PASSWORD}
   s3_source:
     <<: *s3_source_base
     url: "s3://dev-landing-zone"

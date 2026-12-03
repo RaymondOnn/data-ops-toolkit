@@ -39,7 +39,7 @@ def exec_ctx(tmp_path):
     WHEN a test requires an ExecutionContext
     THEN return a real instance pointing to a temporary workspace
     """
-    from src.core.contexts.execution import (
+    from ingestion.core.contexts.execution import (
         ExecutionContext,
         ExecutionMode,
         RayMode,
@@ -83,7 +83,7 @@ def clear_service_singletons():
     THEN clear the ServiceFactory and ServiceMonitor to prevent state leakage
     """
     yield
-    from src.services.factory import ServiceFactory
+    from ingestion.services.factory import ServiceFactory
 
     ServiceFactory._INSTANCES.clear()
 
@@ -110,7 +110,7 @@ def mock_source():
     GIVEN a requirement for a Source service
     THEN return a MagicMock adhering to the Source interface.
     """
-    from src.services.base import Source
+    from ingestion.services.base import Source
 
     source = MagicMock(spec=Source)
     source.count_units.return_value = 1000
@@ -123,7 +123,7 @@ def mock_sink():
     GIVEN a requirement for a Sink service
     THEN return a MagicMock adhering to the Sink interface.
     """
-    from src.services.base import Sink
+    from ingestion.services.base import Sink
 
     sink = MagicMock(spec=Sink)
     sink.count_units.return_value = 1000
@@ -134,7 +134,7 @@ def mock_sink():
 @pytest.fixture
 def mock_archive():
     """Returns a MagicMock adhering to the Archive interface."""
-    from src.services.base import Archive
+    from ingestion.services.base import Archive
 
     return MagicMock(spec=Archive)
 
@@ -161,16 +161,12 @@ def ch_service(mock_db_client):
     WHEN the service is instantiated
     THEN return an instance with the 'client' property patched to use mock_db_client.
     """
-    from src.services.database.clickhouse import ClickHouseService
+    from ingestion.services.database.clickhouse import ClickHouseService
 
-    service = ClickHouseService(
-        name="test_clickhouse", host="localhost", database="default"
-    )
+    service = ClickHouseService(name="test_clickhouse", host="localhost", database="default")
 
     # We patch the cached_property 'client' to return our mock
-    with patch.object(
-        ClickHouseService, "client", new_callable=PropertyMock
-    ) as mock_prop:
+    with patch.object(ClickHouseService, "client", new_callable=PropertyMock) as mock_prop:
         mock_prop.return_value = mock_db_client
         yield service
 
@@ -182,8 +178,8 @@ def runtime(exec_ctx):
     WHEN the runtime is assembled for testing
     THEN return a TriggerRuntime instance configured for the test workspace.
     """
-    from src.core.contexts.builder import TaskContextBuilder
-    from src.core.orchestrator.factory import assemble_runtime
+    from ingestion.core.contexts.builder import TaskContextBuilder
+    from ingestion.core.orchestrator.factory import assemble_runtime
 
     builder = TaskContextBuilder()
     return assemble_runtime(exec_ctx, builder)

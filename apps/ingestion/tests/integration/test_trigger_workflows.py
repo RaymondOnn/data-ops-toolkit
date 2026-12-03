@@ -1,9 +1,8 @@
 from datetime import datetime
 
 import pytest
-
-from src.core.orchestrator.enums import TaskRecord
-from src.core.orchestrator.modes.daemon.trigger import TriggerManager
+from ingestion.core.orchestrator.enums import TaskRecord
+from ingestion.core.orchestrator.modes.daemon.trigger import TriggerManager
 
 
 @pytest.fixture

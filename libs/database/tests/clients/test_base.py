@@ -3,7 +3,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import polars as pl
-from libs.database.clients.base import DBClient
+from database.clients.base import DBClient
 
 
 class MockDBClient(DBClient):

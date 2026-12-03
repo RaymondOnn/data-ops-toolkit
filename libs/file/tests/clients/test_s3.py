@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from libs.file.clients.s3 import S3Client
+from file.clients.s3 import S3Client
 
 
 class TestS3Client:
@@ -23,9 +23,7 @@ class TestS3Client:
 
     @patch("libs.file.clients.s3.S3FileSystem")
     @patch("libs.file.clients.s3.AWSClient")
-    def test_fs_property_initialization(
-        self, mock_aws_cls, mock_s3fs_cls, mock_options
-    ):
+    def test_fs_property_initialization(self, mock_aws_cls, mock_s3fs_cls, mock_options):
         """
         GIVEN valid S3 storage options and credentials
         THEN it should instantiate S3FileSystem with correct parameters

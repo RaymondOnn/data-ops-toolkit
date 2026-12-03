@@ -3,8 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
+from file.skills.archive import StandardArchiveMixin
 from fsspec import AbstractFileSystem
-from libs.file.skills.archive import StandardArchiveMixin
 
 
 class MockArchiveClient(StandardArchiveMixin):
@@ -69,9 +69,7 @@ class TestStandardArchiveMixin:
             logical_date=logical_date,
         )
 
-        expected_path = (
-            "s3://bucket/archive/etl_job/orders/2024/05/20/bronze/orders_bronze.parquet"
-        )
+        expected_path = "s3://bucket/archive/etl_job/orders/2024/05/20/bronze/orders_bronze.parquet"
         assert result_path == expected_path
         mock_sink.assert_called_once_with(expected_path)
 

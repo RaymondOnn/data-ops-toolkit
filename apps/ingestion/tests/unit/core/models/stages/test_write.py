@@ -1,15 +1,14 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-
-from src.core.models.stages.write import WriteStage
-from src.core.stages.types import Stage
-from src.utils.exceptions import RollbackRequired
+from ingestion.core.activities.types import ActivityType
+from ingestion.core.activities.write.activity import WriteActivity
+from ingestion.utils.exceptions import RollbackRequired
 
 
 @pytest.fixture
 def write_stage():
-    return WriteStage(Stage.WRITE)
+    return WriteActivity(ActivityType.WRITE)
 
 
 def test_write_pre_flight_missing_transform_metadata(write_stage, mock_task, mock_sink):
@@ -26,7 +25,7 @@ def test_write_pre_flight_missing_transform_metadata(write_stage, mock_task, moc
     ):
         with pytest.raises(RollbackRequired) as exc:
             write_stage.pre_flight(mock_task)
-        assert exc.value.target_stage == Stage.TRANSFORM.value
+        assert exc.value.target_stage == ActivityType.TRANSFORM.value
 
 
 def test_write_pre_flight_missing_marker(write_stage, mock_task, mock_sink):
@@ -53,7 +52,7 @@ def test_write_pre_flight_empty_artifacts(write_stage, mock_task, mock_sink):
     WHEN pre_flight is called and output_row_count > 0
     THEN it should raise a RollbackRequired
     """
-    transform_dir = mock_task.workspace.path / Stage.TRANSFORM.value
+    transform_dir = mock_task.workspace.path / ActivityType.TRANSFORM.value
     transform_dir.mkdir()
     mock_task.manifest.transform.output_row_count = 100
 
@@ -74,7 +73,7 @@ def test_write_execute_success(write_stage, mock_task):
     THEN it should stage the data and return the label for the next stage (PUBLISH)
     """
     # Setup physical directory
-    transform_dir = mock_task.workspace.path / Stage.TRANSFORM.value
+    transform_dir = mock_task.workspace.path / ActivityType.TRANSFORM.value
     transform_dir.mkdir()
     (transform_dir / "part_000.parquet").write_text("data")
 
@@ -91,11 +90,11 @@ def test_write_execute_success(write_stage, mock_task):
             "apps.ingestion.src.core.models.stages.write.Loader",
             return_value=mock_loader,
         ),
-        patch.object(write_stage, "_transit", return_value=Stage.PUBLISH.value),
+        patch.object(write_stage, "_transit", return_value=ActivityType.PUBLISH.value),
     ):
         result = write_stage.execute(mock_task)
 
-        assert result == Stage.PUBLISH.value
+        assert result == ActivityType.PUBLISH.value
         mock_task.checkpoint.assert_called_once()
 
         # Verify payload contains staging info
@@ -111,16 +110,14 @@ def test_write_execute_failure(write_stage, mock_task):
     WHEN execute is called
     THEN it should checkpoint the task with the exception and re-raise it
     """
-    transform_dir = mock_task.workspace.path / Stage.TRANSFORM.value
+    transform_dir = mock_task.workspace.path / ActivityType.TRANSFORM.value
     transform_dir.mkdir()
     (transform_dir / "part_000.parquet").write_text("data")
 
     mock_loader = MagicMock()
     mock_loader.load.side_effect = RuntimeError("Sink Connection Lost")
 
-    with patch(
-        "apps.ingestion.src.core.models.stages.write.Loader", return_value=mock_loader
-    ):
+    with patch("apps.ingestion.src.core.models.stages.write.Loader", return_value=mock_loader):
         with pytest.raises(RuntimeError, match="Sink Connection Lost"):
             write_stage.execute(mock_task)
 

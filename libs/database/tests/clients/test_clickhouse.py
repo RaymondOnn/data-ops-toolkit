@@ -4,8 +4,8 @@ import pandas as pd
 import polars as pl
 import pytest
 from clickhouse_connect.driver.exceptions import DatabaseError
-from libs.database.clients.clickhouse import ClickhouseClient, get_error_code
-from libs.utils.exceptions import AuthFailure, HostUnreachable
+from database.clients.clickhouse import ClickhouseClient, get_error_code
+from utils.exceptions import AuthFailure, HostUnreachable
 
 
 class TestClickhouseClient:

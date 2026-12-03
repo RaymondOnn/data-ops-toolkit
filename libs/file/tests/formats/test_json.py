@@ -3,8 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
+from file.formats.json import JSONHandler
 from fsspec import AbstractFileSystem
-from libs.file.formats.json import JSONHandler
 
 
 class TestJSONHandler:

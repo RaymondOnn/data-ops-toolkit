@@ -1,8 +1,8 @@
 import time
 from unittest.mock import MagicMock, patch
 
-from src.core.models.task import ExecutionStatus, Task
-from src.utils.constants import DISK_THRESHOLD_HALT
+from ingestion.core.models.task import ExecutionStatus, Task
+from ingestion.utils.constants import DISK_THRESHOLD_HALT
 
 
 def test_disk_full_halts_task_execution(runtime, tmp_path):
@@ -17,9 +17,7 @@ def test_disk_full_halts_task_execution(runtime, tmp_path):
     mock_disk_usage.percent = DISK_THRESHOLD_HALT + 5  # Force it to be above threshold
 
     # 2. Trigger a job
-    run_ids = runtime.orchestrator._trigger_job(
-        job_id="disk_full_job", dataset_id="disk_full_ds"
-    )
+    run_ids = runtime.orchestrator._trigger_job(job_id="disk_full_job", dataset_id="disk_full_ds")
     run_id = next(iter(run_ids))
 
     # 3. Drive the Engine Loop with the mocked disk usage

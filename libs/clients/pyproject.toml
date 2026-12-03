@@ -7,6 +7,6 @@ dependencies = [
 ]
 requires-python = ">=3.11"
 
-[tool.setuptools]
-packages = ["clients"]
-package-dir = { "clients" = "." }
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14"]
+build-backend = "uv_build"

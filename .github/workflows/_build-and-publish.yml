@@ -1,0 +1,169 @@
+# Name: Build and Publish PEX
+#
+# Purpose:
+#   Build one PEX app. Upload to S3 once. Caller is deploy-pipeline.yml.
+#   The build is environment-agnostic; it is read by every environment.
+#
+# Inputs:
+#   app_name:            the app directory name
+#   release_id:          the S3 object key (timestamp + sha)
+#   aws_region:          AWS region
+#   python_version:      the Python version (default 3.11)
+#
+# Variables:
+#   S3_BUCKET, S3_ENDPOINT_URL
+#
+# Secrets:
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+
+name: Build and Publish PEX
+
+on:
+  workflow_call:
+    inputs:
+      app_name:
+        required: true
+        type: string
+      artifact_hash:
+        description: 'Content-addressable identifier (S3 key segment)'
+        required: true
+        type: string
+      aws_region:
+        required: true
+        type: string
+      force_build:
+        description: 'Rebuild even if artifact exists'
+        required: false
+        type: boolean
+        default: false
+      python_version:
+        required: false
+        type: string
+        default: '3.11'
+
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Ensure build tools
+        uses: ./.github/actions/ensure-bash-commands
+        with:
+          commands: unzip curl rsync jq aws
+
+      - name: Check If Artifact Exists
+        id: check
+        env:
+          AWS_ACCESS_KEY_ID:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION:    ${{ inputs.aws_region }}
+          S3_ENDPOINT_URL:       ${{ vars.S3_ENDPOINT_URL }}
+          S3_BUCKET:             ${{ vars.S3_BUCKET }}
+          APP:                   ${{ inputs.app_name }}
+          ARTIFACT_HASH:         ${{ inputs.artifact_hash }}
+          FORCE:                 ${{ inputs.force_build }}
+        run: |
+          if [ "$FORCE" = "true" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "force_build=true → proceeding with build"
+            exit 0
+          fi
+          ENDPOINT_ARGS=()
+          [ -n "${S3_ENDPOINT_URL:-}" ] && ENDPOINT_ARGS+=(--endpoint-url "$S3_ENDPOINT_URL")
+          DEPS=$(aws s3 ls "s3://${S3_BUCKET}/${APP}/${ARTIFACT_HASH}/deps.pex" "${ENDPOINT_ARGS[@]}" 2>/dev/null | wc -l)
+          APP_PEX=$(aws s3 ls "s3://${S3_BUCKET}/${APP}/${ARTIFACT_HASH}/${APP}.pex" "${ENDPOINT_ARGS[@]}" 2>/dev/null | wc -l)
+          if [ "$DEPS" -gt 0 ] && [ "$APP_PEX" -gt 0 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "✅ Artifact exists at s3://${S3_BUCKET}/${APP}/${ARTIFACT_HASH}/ → skip build"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "🔨 Artifact not found → build"
+          fi
+
+      - name: Build PEX Artifacts
+        if: steps.check.outputs.skip != 'true'
+        uses: ./.github/actions/build-pex
+        with:
+          app_name: ${{ inputs.app_name }}
+          python-version: ${{ inputs.python_version }}
+
+      - name: Stage Artifacts
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          mkdir -p ./dist/${{ inputs.app_name }}
+          rsync -av --update deps.pex ${{ inputs.app_name }}.pex ./dist/${{ inputs.app_name }}/
+          {
+            echo "### 📂 Staging — ${{ inputs.app_name }}"
+            ls -lh ./dist/${{ inputs.app_name }}
+            echo ""
+            echo "| Artifact | Size |"
+            echo "| :--- | :--- |"
+            echo "| 📦 deps.pex | $(du -h deps.pex | cut -f1) |"
+            echo "| 🚀 ${{ inputs.app_name }}.pex | $(du -h ${{ inputs.app_name }}.pex | cut -f1) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to S3
+        if: steps.check.outputs.skip != 'true'
+        env:
+          AWS_ACCESS_KEY_ID:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION:    ${{ inputs.aws_region }}
+          S3_ENDPOINT_URL:       ${{ vars.S3_ENDPOINT_URL }}
+          S3_BUCKET:             ${{ vars.S3_BUCKET }}
+          ARTIFACT_HASH:         ${{ inputs.artifact_hash }}
+          APP:                   ${{ inputs.app_name }}
+        run: |
+          S3_PATH="s3://${S3_BUCKET}/${APP}/${ARTIFACT_HASH}"
+          ENDPOINT_ARGS=()
+          [ -n "${S3_ENDPOINT_URL:-}" ] && ENDPOINT_ARGS+=(--endpoint-url "$S3_ENDPOINT_URL")
+          aws s3 sync "./dist/${APP}" "$S3_PATH" "${ENDPOINT_ARGS[@]}"
+
+      - name: Verify S3 Integrity (checksum)
+        if: steps.check.outputs.skip != 'true'
+        env:
+          AWS_ACCESS_KEY_ID:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION:    ${{ inputs.aws_region }}
+          S3_ENDPOINT_URL:       ${{ vars.S3_ENDPOINT_URL }}
+          S3_BUCKET:             ${{ vars.S3_BUCKET }}
+          ARTIFACT_HASH:         ${{ inputs.artifact_hash }}
+          APP:                   ${{ inputs.app_name }}
+        run: |
+          S3_PATH="s3://${S3_BUCKET}/${APP}/${ARTIFACT_HASH}"
+          mkdir -p ./s3_verify
+          ENDPOINT_ARGS=()
+          [ -n "${S3_ENDPOINT_URL:-}" ] && ENDPOINT_ARGS+=(--endpoint-url "$S3_ENDPOINT_URL")
+          aws s3 cp "$S3_PATH" ./s3_verify --recursive "${ENDPOINT_ARGS[@]}"
+          DIFFS=$(rsync -rvnc --delete --itemize-changes \
+            "./dist/${APP}/" ./s3_verify/ | grep -v 'sending list' || true)
+          if [ -n "$DIFFS" ]; then
+            echo "❌ S3 integrity mismatch for $APP"; echo "$DIFFS"; exit 1
+          fi
+          echo "### 🛡️ S3 Integrity: PASSED ($APP)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cleanup Old S3 Releases (keep 5)
+        if: steps.check.outputs.skip != 'true'
+        env:
+          AWS_ACCESS_KEY_ID:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION:    ${{ inputs.aws_region }}
+          S3_ENDPOINT_URL:       ${{ vars.S3_ENDPOINT_URL }}
+          S3_BUCKET:             ${{ vars.S3_BUCKET }}
+          APP:                   ${{ inputs.app_name }}
+          KEEP:                  '5'
+          CURRENT:               ${{ inputs.artifact_hash }}
+        run: |
+          PREFIX="s3://${S3_BUCKET}/${APP}/"
+          ENDPOINT_ARGS=()
+          [ -n "${S3_ENDPOINT_URL:-}" ] && ENDPOINT_ARGS+=(--endpoint-url "$S3_ENDPOINT_URL")
+          aws s3 ls "$PREFIX" "${ENDPOINT_ARGS[@]}" \
+            | awk '{print $2}' | tr -d '/' \
+            | grep -v "^${CURRENT}$" \
+            | sort -r | tail -n +$((KEEP)) \
+            | xargs -r -I{} aws s3 rm "${PREFIX}{}" --recursive "${ENDPOINT_ARGS[@]}"

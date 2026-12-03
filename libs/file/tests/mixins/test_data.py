@@ -3,8 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
+from file.skills.data import FileReader
 from fsspec import AbstractFileSystem
-from libs.file.skills.data import FileReader
 
 
 class MockDataClient(FileReader):

@@ -23,6 +23,22 @@ repos:
         # This will auto-format your code.
         args: []
 
+  - repo: local
+    hooks:
+    -   id: import-linter
+        name: Import Linter — global contracts (apps ↔ libs)
+        # Must run via `uv run` so import-linter can import workspace packages.
+        entry: uv run lint-imports
+        language: system
+        pass_filenames: false
+        files: \.py$
+    -   id: import-linter-ingestion
+        name: Import Linter — ingestion internal layers
+        entry: uv run lint-imports --config apps/ingestion/pyproject.toml
+        language: system
+        pass_filenames: false
+        files: ^apps/ingestion/.*\.py$  # only triggers on ingestion changes
+
   # - repo: https://github.com/jendrikseipp/vulture
   #   rev: v2.14  # Use the latest version available
   #   hooks:

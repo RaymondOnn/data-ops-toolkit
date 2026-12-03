@@ -1,7 +1,7 @@
 import time
 from unittest.mock import patch
 
-from src.core.models.task import Task
+from ingestion.core.models.task import Task
 
 
 def test_janitor_purges_expired_tasks(runtime, tmp_path):
@@ -48,9 +48,7 @@ def test_janitor_dry_run_cleanup(runtime, tmp_path, caplog):
     THEN it should log what would be deleted without actually removing files.
     """
     # 1. Setup: Provision a task
-    run_ids = runtime.orchestrator._trigger_job(
-        job_id="dry_run_job", dataset_id="dry_run_ds"
-    )
+    run_ids = runtime.orchestrator._trigger_job(job_id="dry_run_job", dataset_id="dry_run_ds")
     run_id = next(iter(run_ids))
     task_path = runtime.orchestrator.state_store.resolve_task_path(run_id)
 

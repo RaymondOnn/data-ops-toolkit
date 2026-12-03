@@ -1,6 +1,5 @@
 import pytest
-
-from src.core.contexts.execution import (
+from ingestion.core.contexts.execution import (
     ExecutionContext,
     ExecutionMode,
     RayMode,
@@ -44,9 +43,7 @@ def test_get_run_path(exec_ctx):
         run_id="run_123",
     )
 
-    expected = (
-        exec_ctx.workspace_dir / "ACTIVE" / "test_job:test_ds:2024-01-01" / "run_123"
-    )
+    expected = exec_ctx.workspace_dir / "ACTIVE" / "test_job:test_ds:2024-01-01" / "run_123"
     assert path == expected
 
 

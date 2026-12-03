@@ -1,23 +1,23 @@
-from src.core.stages.contracts.stage import ExecutionStage
-from src.core.stages.types import StageConfig  # noqa: F401
+from ingestion.core.activities.contracts.activity import Activity
+from ingestion.core.activities.types import ActivityConfig  # noqa: F401
 
 
 def test_stage_registry():
-    """Ensure ExecutionStageRegistry registers and resolves stage classes using .get() and .register()."""
-    start_cls = ExecutionStage.get("start")
+    """Ensure ActivityRegistry registers and resolves stage classes using .get() and .register()."""
+    start_cls = Activity.get("start")
     assert start_cls is not None
-    assert "start" in ExecutionStage.registered_stages()
-    assert "extract" in ExecutionStage.registered_stages()
-    assert "transform" in ExecutionStage.registered_stages()
-    assert "write" in ExecutionStage.registered_stages()
+    assert "start" in Activity.registered_stages()
+    assert "extract" in Activity.registered_stages()
+    assert "transform" in Activity.registered_stages()
+    assert "write" in Activity.registered_stages()
 
 
 def test_stage_registry_decorator():
-    """Ensure ExecutionStageRegistry.register() acts as decorator."""
+    """Ensure ActivityRegistry.register() acts as decorator."""
 
-    @ExecutionStage.register("custom_dummy")
+    @Activity.register("custom_dummy")
     class DummyStage:
         pass
 
-    assert ExecutionStage.get("custom_dummy") is DummyStage
-    assert "custom_dummy" in ExecutionStage.registered_stages()
+    assert Activity.get("custom_dummy") is DummyStage
+    assert "custom_dummy" in Activity.registered_stages()

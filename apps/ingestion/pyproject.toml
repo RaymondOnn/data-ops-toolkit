@@ -3,17 +3,18 @@ name = "ingestion"
 version = "0.1.0"
 description = "Data Ingestion Service"
 dependencies = [
-    "auth", # Depends on libs/auth
+    "credentials", # Depends on libs/credentials
     "clients", # Depends on libs/clients
     "file", # Depends on libs/file
     "resilience", # Depends on libs/resilience
     "utils", # Depends on libs/utils
     "database", # Depends on libs/database
+    "api", # Depends on libs/api
     "storage", # Depends on libs/storage
-    "queue", # Depends on libs/queue
+    "queues", # Depends on libs/queues
     "network", # Depends on libs/network
-    "alerts", # Depends on libs/network
-    "metaclasses", # Depends on libs/network
+    "alerts", # Depends on libs/alerts
+    "metaclasses", # Depends on libs/metaclasses
     "ray[default]<=2.48.0", # 2.39.0
     "polars",
     "pandas", # Required by Ray Data
@@ -22,28 +23,60 @@ dependencies = [
     "nanoid",
     "typer",
     "filelock",
-    "dynaconf",
+    "omegaconf>=2.3.0",
     "apscheduler",
     "numpy",
+    "loguru",
 ]
 requires-python = ">=3.11"
 
 [build-system]
-requires = ["setuptools>=61.0"]
-build-backend = "setuptools.build_meta"
-
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["src*"]
+requires = ["uv_build>=0.13.1,<0.14"]
+build-backend = "uv_build"
 
 [tool.uv.sources]
 # This tells uv: "Don't look on PyPI, look inside this monorepo"
-auth = { workspace = true }
+alerts = { workspace = true }
 clients = { workspace = true }
+api = { workspace = true }
 database = { workspace = true }
 file = { workspace = true }
-resilience = { workspace = true }
-utils = { workspace = true }
-storage = { workspace = true }
-queue = { workspace = true }
+queues = { workspace = true }
+metaclasses = { workspace = true }
 network = { workspace = true }
+resilience = { workspace = true }
+credentials = { workspace = true }
+storage = { workspace = true }
+utils = { workspace = true }
+
+
+# ***** IMPORT-LINTER *****
+# Intra-app layer contracts, scoped to this app only.
+# Run standalone: uv run lint-imports --config apps/ingestion/pyproject.toml
+
+[tool.importlinter]
+root_package = "ingestion"
+
+[[tool.importlinter.contracts]]
+id = "ingestion-layers"
+name = "Ingestion app layers"
+type = "layers"
+containers = ["ingestion"]
+layers = [
+    "cli",       # outermost — may import core, extras, services, utils
+    "core : extras",      # may import extras, services, utils
+    # "extras",    # may import services, utils
+    "services",  # may import utils only
+    "utils",     # innermost — must not import any sibling layer
+]
+# ignore_imports = [
+#     # Add any allowed extras → core imports here
+#     "ingestion.extras.* -> ingestion.core.*"
+# ]
+
+[[tool.importlinter.contracts]]
+id = "ingestion-acyclic"
+name = "No cycles between ingestion subpackages"
+type = "acyclic_siblings"
+ancestors = ["ingestion"]
+depth = 0

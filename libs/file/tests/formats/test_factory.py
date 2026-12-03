@@ -1,6 +1,6 @@
 import pytest
-from libs.file.formats.csv import CSVHandler
-from libs.file.formats.factory import FormatFactory
+from file.formats.csv import CSVHandler
+from file.formats.factory import FormatFactory
 
 
 class TestFormatFactory:

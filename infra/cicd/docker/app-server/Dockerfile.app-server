@@ -1,0 +1,27 @@
+FROM python:3.11-slim
+
+# SSH + rsync for receiving deploys, awscli for pulling from S3, jq for manifest
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openssh-server \
+    rsync \
+    jq \
+    curl \
+    unzip \
+    ca-certificates \
+    && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscli.zip \
+    && unzip -q /tmp/awscli.zip -d /tmp \
+    && /tmp/aws/install \
+    && rm -rf /tmp/awscli.zip /tmp/aws \
+    && rm -rf /var/lib/apt/lists/*
+
+# The 'deploy' user owns /opt/deploy and can SSH in
+RUN useradd -m -s /bin/bash deploy \
+    && mkdir -p /home/deploy/.ssh /opt/deploy \
+    && chown -R deploy:deploy /home/deploy /opt/deploy \
+    && chmod 700 /home/deploy/.ssh
+
+COPY ./app-server/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+EXPOSE 22
+ENTRYPOINT ["/entrypoint.sh"]

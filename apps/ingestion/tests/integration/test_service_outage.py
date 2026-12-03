@@ -1,10 +1,9 @@
 import time
 from unittest.mock import MagicMock, patch
 
-from libs.clients.base import ClientCantConnect
-
-from src.core.models.task import ExecutionStatus, Task
-from src.services.health.monitor import ServiceMonitor
+from clients.base import ClientCantConnect
+from ingestion.core.models.task import ExecutionStatus, Task
+from ingestion.services.health.monitor import ServiceMonitor
 
 
 def test_circuit_breaker_blocks_and_recovers(runtime, tmp_path):

@@ -1,8 +1,7 @@
 import time
 
 import polars as pl
-
-from src.core.models.task import ExecutionStatus, Task
+from ingestion.core.models.task import ExecutionStatus, Task
 
 
 def test_streaming_memory_safety_limit(runtime, tmp_path):

@@ -1,0 +1,119 @@
+# Name: Deploy to One Environment
+#
+# Purpose:
+#   Deploy pre-built artifacts to one environment.
+#   One app at a time (max-parallel: 1).
+#   The symlink swap is atomic (rename(2)).
+#
+# Caller:
+#   deploy-pipeline.yml. One call per environment.
+#   Not meant to be triggered directly.
+#
+# Procedure (per app):
+#   1. Download artifact from S3.
+#   2. Rsync into a new version folder with --link-dest against live.
+#      Unchanged deps.pex is hard-linked, not transferred.
+#   3. Write release_manifest.json.
+#   4. Atomic swap: ln -sfn → tmp; mv -Tf tmp → live.
+#   5. Health check via live symlink. Roll back if it fails.
+#   6. GC old version folders (keep N, per-env).
+#
+# Inputs:
+#   environment       dev | test | production
+#   commit_sha        the SHA that was built
+#   apps              JSON array of app names (already resolved by caller)
+#   artifact_hashes   JSON map: {app: artifact_hash}
+#   version_tags      JSON map: {app: version_tag} (folder name on host)
+#
+# Structural values come from .github/deploy-config.json:
+#   environments.<env>.ssh_host  | host.default_ssh_host   (default: localhost)
+#   environments.<env>.ssh_port  | host.default_ssh_port   (default: 22)
+#   environments.<env>.app_server_dest | host.default_app_server_dest
+#   environments.<env>.keep_releases    | host.keep_releases
+#
+# Secrets (environment-scoped):
+#   SSH_PRIVATE_KEY, SSH_USER
+
+name: Deploy to One Environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      commit_sha:
+        required: true
+        type: string
+      apps:
+        description: 'JSON array of app names'
+        required: true
+        type: string
+      artifact_hashes:
+        description: 'JSON map: {app: artifact_hash}'
+        required: true
+        type: string
+      version_tags:
+        description: 'JSON map: {app: version_tag}'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  # packages: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      app_server_dest: ${{ steps.p.outputs.app_server_dest }}
+      keep_releases:   ${{ steps.p.outputs.keep_releases }}
+      aws_region:      ${{ steps.p.outputs.aws_region }}
+      # s3_prefix:       ${{ steps.p.outputs.s3_prefix }}
+      ssh_host:        ${{ steps.p.outputs.ssh_host }}
+      ssh_port:        ${{ steps.p.outputs.ssh_port }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+
+      - id: p
+        env:
+          ENV: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          C=$(cat .github/deploy-config.json)
+          HOST_DEST=$(echo "$C" | jq -r ".environments[\"$ENV\"].app_server_dest // .host.default_app_server_dest")
+          HOST_KEEP=$(echo "$C" | jq -r ".environments[\"$ENV\"].keep_releases    // .host.keep_releases")
+          SSH_HOST=$(echo "$C"  | jq -r ".environments[\"$ENV\"].ssh_host         // .host.default_ssh_host")
+          SSH_PORT=$(echo "$C"  | jq -r ".environments[\"$ENV\"].ssh_port         // .host.default_ssh_port")
+          AWS_REGION=$(echo "$C" | jq -r ".environments[\"$ENV\"].aws_region      // .aws.region")
+          # S3_PREFIX=$(echo "$C" | jq -r '.s3.artifacts_prefix')
+          {
+            echo "app_server_dest=$HOST_DEST"
+            echo "keep_releases=$HOST_KEEP"
+            echo "ssh_host=$SSH_HOST"
+            echo "ssh_port=$SSH_PORT"
+            echo "aws_region=$AWS_REGION"
+            # echo "s3_prefix=$S3_PREFIX"
+          } >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: prepare
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        app: ${{ fromJson(inputs.apps) }}
+    uses: ./.github/workflows/_atomic-deploy.yml
+    with:
+      app_name:        ${{ matrix.app }}
+      artifact_hash:   ${{ fromJson(inputs.artifact_hashes)[matrix.app] }}
+      version_tag:     ${{ fromJson(inputs.version_tags)[matrix.app] }}
+      environment:     ${{ inputs.environment }}
+      commit_sha:      ${{ inputs.commit_sha }}
+      app_server_dest: ${{ needs.prepare.outputs.app_server_dest }}
+      keep_releases:   ${{ fromJson(needs.prepare.outputs.keep_releases) }}
+      ssh_host:        ${{ needs.prepare.outputs.ssh_host }}
+      ssh_port:        ${{ fromJson(needs.prepare.outputs.ssh_port) }}
+      aws_region:      ${{ needs.prepare.outputs.aws_region }}
+    secrets: inherit

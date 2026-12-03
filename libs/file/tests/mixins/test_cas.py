@@ -3,8 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
+from file.skills.cas import CASArchiveMixin, calculate_sha256
 from fsspec import AbstractFileSystem
-from libs.file.skills.cas import CASArchiveMixin, calculate_sha256
 
 
 class MockCASClient(CASArchiveMixin):

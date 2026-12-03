@@ -1,0 +1,87 @@
+# Name: Undo Commit
+#
+# Purpose:
+#   Revert a squash-merged commit on main.
+#   The revert lands on main but is NOT deployed.
+#   To ship the revert, run the Deployment Train (environment=production).
+#
+# Trigger:
+#   workflow_dispatch with pr_number input.
+#
+# Difference from rollback-server.yml:
+#   undo-commit.yml    → undo a code change in git
+#   rollback-server.yml → restore a previous artifact on the server (not built yet)
+#   You may need both, in either order.
+#
+# Squash-merge aware:
+#   The workflow detects a true merge commit (two parents) vs a squash commit
+#   (one parent). Only the true merge commit uses -m 1.
+
+name: Undo Commit
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'The merged PR number to revert'
+        required: true
+        type: number
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# Share the concurrency group with the deploy workflow.
+# A revert cannot run while a production deploy is in progress.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  undo:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Revert the merged PR
+        run: |
+          set -euo pipefail
+
+          PR_NUM="${{ inputs.pr_number }}"
+
+          # Confirm the PR is merged and read its merge commit SHA.
+          PR_JSON=$(gh pr view "$PR_NUM" --json merged,mergeCommit,title)
+          MERGED=$(jq -r '.merged' <<<"$PR_JSON")
+          MERGE_SHA=$(jq -r '.mergeCommit.oid // ""' <<<"$PR_JSON")
+          TITLE=$(jq -r '.title' <<<"$PR_JSON")
+
+          if [ "$MERGED" != "true" ]; then
+            echo "❌ PR #$PR_NUM is not merged. Nothing to revert."
+            exit 1
+          fi
+          if [ -z "$MERGE_SHA" ] || [ "$MERGE_SHA" = "null" ]; then
+            echo "❌ PR #$PR_NUM has no merge commit SHA."
+            exit 1
+          fi
+
+          echo "Reverting PR #$PR_NUM: $TITLE (merge SHA $MERGE_SHA)"
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # A squash commit has one parent. A merge commit has two.
+          # Use -m 1 only for a true merge commit.
+          if git rev-parse --quiet --verify "${MERGE_SHA}^2" >/dev/null 2>&1; then
+            git revert -m 1 --no-edit "$MERGE_SHA"
+          else
+            git revert --no-edit "$MERGE_SHA"
+          fi
+
+          git push origin main
+
+          gh pr comment "$PR_NUM" --body "🚨 **Undo Commit executed.** The merged commit has been reverted on \`main\`. Run the Deployment Train (\`environment=production\`, \`apps=auto\`) to ship the revert."

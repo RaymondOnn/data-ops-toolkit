@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from src.core.models.task import ExecutionStatus
+from ingestion.core.models.task import ExecutionStatus
 
 
 def test_orchestrator_backpressure_holding(runtime):

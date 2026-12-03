@@ -1,8 +1,6 @@
 from unittest.mock import MagicMock
 
-from libs.utils.exceptions import TransientError
-
-from src.core.models.states import (
+from ingestion.core.models.states import (
     ExpiredState,
     FailureOutcome,
     ProgressOutcome,
@@ -10,8 +8,9 @@ from src.core.models.states import (
     SuccessOutcome,
     ZombieState,
 )
-from src.core.models.task import ExecutionStatus
-from src.utils.exceptions import TryAgainLater
+from ingestion.core.models.task import ExecutionStatus
+from ingestion.utils.exceptions import TryAgainLater
+from utils.exceptions import TransientError
 
 
 def test_success_state_applicability(mock_task):
@@ -94,9 +93,7 @@ def test_zombie_state_applicability(exec_ctx):
     active_tasks = {"ref_abc": "different_key"}  # Key is missing from Ray tracking
 
     assert (
-        ZombieState.matches(
-            cache_key=key, meta=meta, active_tasks=active_tasks, exec_ctx=exec_ctx
-        )
+        ZombieState.matches(cache_key=key, meta=meta, active_tasks=active_tasks, exec_ctx=exec_ctx)
         is True
     )
 
@@ -112,9 +109,7 @@ def test_zombie_state_negative_check(exec_ctx):
     active_tasks = {"ref_abc": key}  # Task is healthy and tracked
 
     assert (
-        ZombieState.matches(
-            cache_key=key, meta=meta, active_tasks=active_tasks, exec_ctx=exec_ctx
-        )
+        ZombieState.matches(cache_key=key, meta=meta, active_tasks=active_tasks, exec_ctx=exec_ctx)
         is False
     )
 

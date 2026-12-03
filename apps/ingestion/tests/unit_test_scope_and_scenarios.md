@@ -54,12 +54,12 @@ Each outcome type must be tested in isolation using pure/mock inputs without req
 
 ---
 
-## 2. Stage Execution & Contracts (`src/core/stages/`)
+## 2. Activity Execution & Contracts (`src/core/stages/`)
 
-### A. Stage Base Contract (`contracts/stage.py`)
-- **Stage Registry Discovery**:
+### A. Activity Base Contract (`contracts/stage.py`)
+- **Activity Registry Discovery**:
   - [ ] Auto-discovery of all standard stages (`start`, `extract`, `transform`, `write`, `publish`, `archive`) via package scan without hardcoded list.
-  - [ ] Custom stage registration via `@ExecutionStage.register(key=...)`.
+  - [ ] Custom stage registration via `@Activity.register(key=...)`.
 - **Pre-flight Checks**:
   - [ ] Disk space gate: raises `OutOfDiskSpace` when `SystemMonitor.is_disk_blocked()` is true and stage has `requires_disk_space = True`.
   - [ ] Bypasses disk check when stage has `requires_disk_space = False` (e.g., `archive`, `write`).
@@ -75,16 +75,16 @@ Each outcome type must be tested in isolation using pure/mock inputs without req
   - [ ] Subsequent attempt with 0 rows flags `manifest.is_empty_result_set = True` and allows pipeline to proceed.
 
 ### B. Concrete Stages
-- **Extract Stage (`extract/stage.py`)**:
+- **Extract Activity (`extract/stage.py`)**:
   - [ ] Watermark / Checkpoint loading and resolution of missing partition dates.
   - [ ] Filter generation: produces incremental SQL filters for CDC/delta modes, omits filter for full refresh.
-- **Write Stage (`write/stage.py`)**:
+- **Write Activity (`write/stage.py`)**:
   - [ ] Case conversion and styling (`format_column_name` for camel, snake, kebab, pascal, etc.).
   - [ ] Staging artifact symlink creation in workspace data directory.
-- **Publish Stage (`publish/stage.py`)**:
-  - [ ] Missing staging artifact triggers `RollbackRequired(Stage.WRITE)`.
+- **Publish Activity (`publish/stage.py`)**:
+  - [ ] Missing staging artifact triggers `RollbackRequired(ActivityType.WRITE)`.
   - [ ] Promotion execution delegating to Sink client.
-- **Archive Stage (`archive/stage.py`)**:
+- **Archive Activity (`archive/stage.py`)**:
   - [ ] Respects `config.enabled = False` and skips without error.
   - [ ] Calculates retention expiry dates (default 7 years or task-configured days).
 

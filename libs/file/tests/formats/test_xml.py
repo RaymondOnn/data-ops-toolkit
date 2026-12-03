@@ -3,8 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
+from file.formats.xml import XMLHandler
 from fsspec import AbstractFileSystem
-from libs.file.formats.xml import XMLHandler
 
 
 class TestXMLHandler:
@@ -62,9 +62,7 @@ class TestXMLHandler:
             io.BytesIO(b"<tag2/>"),
         ]
 
-        with patch.object(
-            handler, "discover", return_value={"s3://a.xml", "s3://b.xml"}
-        ):
+        with patch.object(handler, "discover", return_value={"s3://a.xml", "s3://b.xml"}):
             buffer = handler.read("s3://bucket/")
             assert buffer.getvalue() == b"<tag1/><tag2/>"
 

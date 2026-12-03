@@ -1,324 +1,166 @@
-# Data-Ops Ingestion Engine
 
-A high-performance, distributed ETL framework for scalable data processing with enterprise-grade resilience and observability. Built on Ray for distributed execution and Polars for lazy streaming transformations.
+# Ingestion Framework
 
-## 🚀 Engineering Highlights
+A config-driven ETL framework that moves data in chunked, checkpointed steps, built on Ray for distributed execution and Polars for lazy streaming transforms. Datasets compose an explicit sequence of activities (extract → transform → write → publish); the activity contracts are fixed, the pipeline order is not.
 
-* **Dual-Runtime Architecture:** Ships two operational modes — an **Always-On Daemon** (`start`) for continuous, schedule-driven ingestion and a **Trigger Runtime** (`run`) for ad-hoc or CI/CD use cases.
-* **Resource-Aware Worker Scaling:** Dynamically calculates Ray worker counts using a "Width Factor" (column × row cell-budget of 20M cells/worker) to prevent OOMs before they occur.
-* **Zero-Footprint Local Strategy:** The `Archive` stage reclaims high-speed local NVMe disk immediately after confirming S3 persistence, using relative symlinks to keep pipeline continuity.
-* **Deterministic Data Vault:** A `data/{job}/{dataset}/{date}/{run_id}` vault structure ensures every run is immutable and reproducible across Kubernetes pods and worker nodes.
-* **Self-Healing State Machine:** Filesystem signals (`.done`, `.fail`, `.blocked`), a Diskcache hot-cache, and the `Janitor` service combine to deliver crash-safe recovery without manual intervention.
+It exists to solve a specific operational problem: pipelines that are fast to build but painful to run — where a mid-pipeline failure means reprocessing everything, and where you can't tell whether a run is progressing, stuck, or dead. The design centers on per-chunk state, per-chunk recovery, and enough instrumentation to answer "what is happening right now?" without attaching a debugger.
 
----
+## Design goals
 
-## 🏗️ Technical Architecture
+Three objectives drove the architecture. Each has a decision record in `DESIGN.md`:
 
-### Two Operational Modes
+- **State persistence** — a per-partition run manifest, a hot cache for scheduling, and filesystem signal files, so a partition can resume from failure rather than restart.
+- **Self-healing recovery** — the system detects and repairs its own failures: zombie re-queue, circuit breaker on service outage, retry with backoff, janitor expiry, and per-hook failure policy. Operator-initiated `resume` is the manual fallback for cases automation can't fix.
+- **Observability** — five observation surfaces (below) plus a `doctor` diagnostic suite, so an operator can see what a run is doing without reading code. The alternative is a print statement and an hour-long re-run per question.
 
-| Mode | Command | Use Case |
-| :--- | :--- | :--- |
-| **Daemon** | `python -m ingestion start` | Always-on, DB-scheduled, enterprise orchestration |
-| **Trigger** | `python -m ingestion run` | Ad-hoc runs, CI/CD pipelines, manual backfills |
-
-### Step-Based Pipeline
-
-Each dataset defines an explicit `steps` sequence in its `config.yaml`. Each step calls one of the available stages — there is no fixed pipeline order. This allows datasets to compose only the stages they need:
-
-```yaml
-# config/jobs/my_job/config.yaml
-datasets:
-  orders:
-    steps:
-      - id: extract_orders
-        call: extract       # available: extract | transform | write | publish | archive
-        with:
-          object: orders.csv
-      - id: normalize_orders
-        call: transform
-        inputs:
-          raw: "{steps.extract_orders.artifact_folder}"
-      - call: write
-      - call: publish
+```text
+                        CONFIG (YAML)
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ ORCHESTRATOR / RUNTIME                                          │
+│ - Pre-flight Admission Check (RAM/CPU/Circuit Breakers)         │
+│ - Deterministic Vault Creation (.workspace/active/)             │
+│ - Per-partition run identity + manifest                         │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │
+                                ▼
+┌───────────────────────────────────────────────────────────────────┐
+│                       DISTRIBUTED RAY WORKERS                     │
+│                                                                   │
+│ [ EXTRACT ] ──(Clean / Quarantine Stream)                         │
+│     │                                                             │
+│     ├───► Clean Chunks ──► Parquet Vault (part_0000.parquet)      │
+│     └───► Bad Rows ──► QuarantineHandler (JSON raw_data)          │
+│                                                                   │
+│ [ TRANSFORM ] ──(Polars LazyFrame Streaming)                      │
+│     │                                                             │
+│ [ WRITE ] ──► Staging Tables (DB_STG_YYYYMMDD)                    │
+│     │                                                             │
+│ [ PUBLISH ] ──► Atomic Target Swap / Merge                        │
+│                                                                   │
+│ ┌─────────────────────────────────────────────────────────────┐   │
+│ │ HOOKS — pre / post on any call or step, per dataset         │   │
+│ │ copy · delete · notify on_failure: abort|warn|skip          │   │
+│ │ e.g. extract.post → copy raw file to S3 archive vault       │   │
+│ └─────────────────────────────────────────────────────────────┘   │
+└────────────────────────────────┬──────────────────────────────────┘
+                                 │
+                                 ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ TELEMETRY & IN-MEMORY RECONCILIATION                            │
+│ - Non-Blocking Ray Task Polling (ray.wait)                      │
+│ - Forensic Audit Logs (ClickHouse META.EXECUTION_LOG)           │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-Step outputs are referenced by name via `{steps.<id>.<field>}`, binding the data dependency graph explicitly. Execution can be scoped to a sub-range using `--from` / `--to` flags.
+**Steps are declarative; hooks are imperative.**
+A dataset's `config.yaml` lists stees and the data dependencies between them, each output referenced by name (`{steps.<id>.<field>}`). Any call may additionally declare `hooks.pre` / `hooks.post`: actions with their own target, timeout, and failure policy (`on_failure: abort | warn | skip`).
 
-### Deterministic Lifecycle
+Hooks exist for side effects that don't fit the activity contract — copying a source file to an archive bucket, cleaning up intermediates, notifying on completion — without forcing every dataset to carry a activity it doesn't need. Execution can be scoped with `--from` / `--to`.
 
-```mermaid
-sequenceDiagram
-    participant CLI as CLI / Trigger
-    participant O as Orchestrator
-    participant W as Ray Worker
-    participant FS as Workspace (Disk)
-    participant S as SignalScanner
+| Layer | Tech | Why |
+| --- | --- | --- |
+| Compute | Ray | Process isolation and horizontal scaling without the GIL |
+| Data engine | Polars | Rust-level performance with LazyFrame streaming |
+| Resilience | Diskcache | Low-latency, atomic state sharing across Ray workers |
+| Serialization | msgspec | Low-overhead manifest and config marshalling |
+| Telemetry | ClickHouse | High-throughput store for historical run metrics |
+| CLI | Typer | Type-safe, self-documenting commands |
 
-    CLI->>O: run(job_id, dataset, date)
-    O->>FS: Provision Manifest (PROVISIONED)
-    O->>W: Dispatch TaskRef via TaskManager
-    W->>FS: Atomic Check-in (manifest → RUNNING)
-    Note over W: Execute Stage Logic (Polars LazyFrame)
-    W->>FS: Write Parquet Artifacts to data/ vault
-    W->>FS: Update manifest + Drop .done signal
-    S->>O: Detected Signal → Deep Sync
-    O->>FS: Move to next Stage / Quarantine on failure
+## Quickstart
+
+Requires Python 3.11+ (managed with `uv`), Ray (local is fine), and ClickHouse for telemetry.
+
+Verify the environment:
+
+``` sh
+uv run python -m ingestion doctor
 ```
 
----
+Run a dataset end-to-end:
 
-## 🛡️ Resilience & Reliability
-
-### Four Pillars of State
-
-State is synchronized across four layers to ensure 100% observability:
-
-1. **Physical Layer (`active/`)** — source of truth: `manifest.json` + `config.json`
-2. **Hot Cache (Diskcache/SQLite)** — sub-millisecond scheduling decisions in the Orchestrator
-3. **Event Bus (`signals/`)** — zero-byte files (`.done`, `.fail`, `.blocked`, `.cmd`) for async IPC
-4. **Telemetry Tier (ClickHouse)** — persistent SQL audit logs via `META.EXECUTION_LOG`
-
-### Self-Healing Mechanisms
-
-| Failure Mode | Detection | Automated Action |
-| :--- | :--- | :--- |
-| **Zombie Tasks** | `MaintenancePolicy` compares `RUNNING` cache against Ray GCS | Re-queued automatically after >5 min heartbeat drift |
-| **Service Outage** | `ServiceMonitor` trips global circuit breaker after 3 failures | Tasks moved to `HOLD/`; Daemon auto-resumes on recovery |
-| **Transient Retries** | `Executor` catches retriable exceptions | Exponential backoff (2^n x 30s, max 10 min); Midnight Kill policy |
-| **Task Expiry** | `ExpiredState` checks `EXPIRATION_THRESHOLD` in DB | Purged by Janitor; extract-complete tasks **protected** |
-
----
-
-## 🛠️ Technology Stack
-
-| Layer | Tech | Why? |
-| :--- | :--- | :--- |
-| **Compute** | Ray | Process isolation and horizontal scaling without GIL |
-| **Data Engine** | Polars | Rust-level performance with `LazyFrame` streaming |
-| **Resilience** | Diskcache | Zero-latency, atomic state sharing across Ray workers |
-| **Serialization** | msgspec | Near-zero overhead for manifest & config marshalling |
-| **Telemetry** | ClickHouse | High-throughput OLAP store for historical run metrics |
-| **CLI** | Typer | Self-documenting, type-safe command interfaces |
-
----
-
-## 🏁 Usage
-
-### Global Flags
-
-These flags apply to all commands:
-
-```bash
-python -m ingestion [--dry-run] [--verbose/-v] [--ray_mode local|cluster] <command>
+```sh
+python -m ingestion run 2024-05-20 --job-id test-job --dataset orders
 ```
 
-### Start the Always-On Daemon
+Run only extract and transform:
 
-```bash
-python -m ingestion start
+```sh
+python -m ingestion run 2024-05-20 --job-id test-job --dataset orders --from extract --to transform
 ```
 
-Launches the `DaemonRuntime` which polls the metadata database for scheduled runs and reacts to filesystem `.cmd` signals.
+## Objectives and implementation
 
-### Trigger a Pipeline Run
+| Objective | Implemented | Status | Detail |
+| --- | --- | --- | --- |
+| State persistence | Per-run manifest (`.workspace/active/{identity}/{run_id}/manifest.json`); Diskcache hot cache for scheduling decisions; ClickHouse audit log | Done | `DESIGN.md` §State persistence |
+| Recovery | Per-chunk retry (exponential backoff 2^n×30s, 10-min cap); quarantine for bad rows; zombie re-queue on heartbeat drift; circuit breaker on service outage; `resume {run_id}` and `resume --from` | Done | `DESIGN.md` §Recovery |
+| Observability | Ray dashboard; ClickHouse `META.EXECUTION_LOG`; structured `.jsonl` logs; live manifest progress; | Partial — no metrics export, alerting, or dashboards yet | `DESIGN.md` §Observability; `ROADMAP.md` |
 
-```bash
-python -m ingestion run 2024-05-20 --job-id sales_sync --dataset daily_orders
-```
+| Objective | Implemented | Status | Detail |
+| --- | --- | --- | --- |
+| State persistence | Per-partition run manifest (`.workspace/active/{identity}/{run_id}/manifest.json`); Diskcache hot cache for scheduling decisions; filesystem signal files (`.done`/`.fail`/`.blocked`/`.cmd`); ClickHouse audit log | Done | `DESIGN.md` §State persistence |
+| Recovery (self-healing) | Zombie re-queue on heartbeat drift; circuit breaker after 3 service failures; retry with exponential backoff (2^n×30s, 10-min cap); janitor purge of expired tasks; per-hook failure policy (`abort`/`warn`/`skip`). Manual fallback: `resume {run_id}` / `resume --from` | Done | `DESIGN.md` §Self-healing; table below |
+| Observability | Ray dashboard; ClickHouse `META.EXECUTION_LOG`; structured `.jsonl` logs; live manifest progress;  | Partial — no metrics export, alerting, or dashboards; hooks appear in the manifest as call-scoped children but are not yet in the surface table | `DESIGN.md` §Observability; `ROADMAP.md` |
 
-Run a specific date/dataset to completion and exit. Supports stage scoping:
+## Monitoring and diagnostics
 
-```bash
-# Run only the extract and transform stages
-python -m ingestion run 2024-05-20 --job-id sales_sync --dataset daily_orders --from extract --to transform
+| Surface | How |
+| --- | --- |
+| Manifest | `.workspace/active/{identity}/{run_id}/manifest.json` — live activity progress |
+| Ray dashboard | `http://localhost:8265` — worker resource utilization |
+| Metadata Database | `SELECT * FROM META.EXECUTION_LOG` — historical run metrics |
+| Structured logs | `.workspace/logs/{job_id}.jsonl` |
 
-# Override a config parameter at runtime
-python -m ingestion run 2024-05-20 --job-id sales_sync --dataset daily_orders --set batch_size=5000
-```
+`doctor` for pre-flight and live diagnosis:
 
-### Queue an Ad-Hoc Run (for Daemon)
+## Recovering a failed run
 
-```bash
-python -m ingestion add 2024-05-20 --job-id sales_sync --dataset daily_orders
-```
+1. Inspect the manifest: `python -m ingestion test peek .workspace/FAILED/{run_id}/manifest.json`
+2. Check connectivity: `python -m ingestion doctor connect {service}`
+3. Inspect data at the failure point: `python -m ingestion test peek .workspace/FAILED/{run_id}/extract/ --sql "SELECT count(*) FROM self"`
+4. Resume from the failure point: `python -m ingestion resume {run_id}` (or `--from extract` to rewind)
 
-Drops a `.cmd` signal file for the active Daemon to pick up. Does not block.
+## Self-healing
 
-### Resume a Failed Run
+| Failure mode | Detection | Automated action |
+| --- | --- | --- |
+| Zombie tasks | `MaintenancePolicy` compares RUNNING cache against Ray GCS | Re-queued after >5 min heartbeat drift |
+| Service outage | `ServiceMonitor` trips circuit breaker after 3 failures | Tasks moved to `HOLD/`; daemon auto-resumes on recovery |
+| Transient errors | Executor catches retriable exceptions | Exponential backoff; midnight-kill cap |
+| Task expiry | `ExpiredState` checks threshold in DB | Janitor purge; extract-complete tasks protected |
 
-```bash
-# Resume from the point of failure
-python -m ingestion resume {run_id}
+## Common commands
 
-# Force a rewind to a specific stage
-python -m ingestion resume {run_id} --from extract
+| Command | Purpose |
+| --- | --- |
+| `python -m ingestion start` | Always-on daemon, schedule-driven |
+| `python -m ingestion run <date> --job-id <j> --dataset <d>` | Run to completion |
+| `python -m ingestion add <date> ...` | Queue an ad-hoc run for the daemon |
+| `python -m ingestion resume {run_id}` | Resume a failed run |
+| `python -m ingestion stop [--force]` | Drain or kill the daemon |
+| `python -m ingestion clean [--days N]` | Purge expired tasks |
 
-# Apply config overrides during recovery
-python -m ingestion resume {run_id} --set timeout=600
-```
+Global flags: `--dry-run`, `--verbose/-v`, `--ray_mode local|cluster`.
 
-In Daemon mode, this drops a `RESUME_{run_id}.cmd` signal. In Trigger mode, it executes the recovery immediately.
+## Repository layout
 
-### Stop the Daemon
+[ASSUMPTION — adjust to the real tree]
 
-```bash
-# Graceful drain (waits for active tasks to finish)
-python -m ingestion stop
+- `apps/ingestion/` — CLI, orchestrator, stages, state
+- `config/jobs/` — per-dataset job configs
+- `docs/` — architecture decision records, component graphs, resilience playbook
+- `.workspace/` — runtime state: manifests, signals, data vault, logs
 
-# Force kill (immediate shutdown)
-python -m ingestion stop --force
-```
+## Further reading
 
-### Clean the Workspace
-
-```bash
-# Purge expired tasks (default: TTL-based)
-python -m ingestion clean
-
-# Purge a specific run
-python -m ingestion clean {run_id}
-
-# Purge all tasks older than 7 days
-python -m ingestion clean --days 7
-
-# Wipe the entire workspace (requires confirmation; blocked if daemon is running)
-python -m ingestion clean --all
-```
-
----
-
-## 🩺 Diagnostics (`doctor`)
-
-```bash
-# Run all health checks
-python -m ingestion doctor
-
-# Check filesystem health and disk space
-python -m ingestion doctor fs
-
-# Deep network path diagnostic (VPN, DNS, proxies, firewalls)
-python -m ingestion doctor network check s3.amazonaws.com 443 --proxy http://cntlm:3128
-
-# Visualize network hops to a host
-python -m ingestion doctor network trace clickhouse.prod
-
-# Test connectivity for a configured service type
-python -m ingestion doctor connect oracle_db --env prod
-
-# Validate config YAML syntax and schema
-python -m ingestion doctor config --job-id sales_sync
-python -m ingestion doctor config --all
-
-# Show the fully merged configuration for a job/dataset
-python -m ingestion doctor inspect sales_sync --dataset daily_orders
-```
-
----
-
-## 🔬 Testing & Validation (`test`)
-
-### Inspect Parquet Data
-
-```bash
-# Preview first 10 rows
-python -m ingestion test peek .workspace/active/{run_id}/extract/
-
-# Run inline SQL against the file
-python -m ingestion test peek .workspace/FAILED/{run_id}/extract/ --sql "SELECT count(*) FROM self"
-
-# Show schema only
-python -m ingestion test peek path/to/data.parquet --schema
-```
-
-### Regression Testing
-
-Compare a Candidate build against a stable Baseline to detect record drift:
-
-```bash
-python -m ingestion test regression run 2024-05-20 --job-id core_finance --dataset ledger
-
-# Skip baseline regeneration if tables already exist
-python -m ingestion test regression run 2024-05-20 --job-id core_finance --dataset ledger --reuse-baseline
-
-# Find peer datasets sharing the same transform logic (impact analysis)
-python -m ingestion test regression impact core_finance ledger
-```
-
-### Chaos / Resilience Scenarios
-
-```bash
-# Run a single resilience scenario
-python -m ingestion test scenario zombie --job-id sales_sync --dataset daily_orders
-
-# Run the full resilience batch suite
-python -m ingestion test scenario --yes
-```
-
-Available scenarios: `concurrency`, `memory`, `zombie`, `recovery`, `block`, `stress`, `schema_drift`, `data_loss`, `retention`, `kill_daemon`, `latency`, `disk_full`.
-
-### Validate Configuration Files
-
-```bash
-python -m ingestion test config path/to/config.yaml
-```
-
----
-
-## 📈 Monitoring & Diagnostics
-
-| Surface | Details |
-| :--- | :--- |
-| **Filesystem** | `ls .workspace/signals/` — real-time task events |
-| **Manifest** | `.workspace/active/{identity}/{run_id}/manifest.json` — live stage progress |
-| **Ray Dashboard** | `http://localhost:8265` — worker resource utilization |
-| **ClickHouse** | `SELECT * FROM META.EXECUTION_LOG` — historical performance metrics |
-| **Logs** | `.workspace/logs/{job_id}.jsonl` — structured JSON run logs |
-
----
-
-## 🛠️ Handling Failures
-
-1. **Inspect the Manifest:**
-   ```bash
-   python -m ingestion test peek .workspace/FAILED/{run_id}/manifest.json
-   ```
-2. **Check External Connectivity:**
-   ```bash
-   python -m ingestion doctor connect {service_name}
-   ```
-3. **Inspect Data at Point of Failure:**
-   ```bash
-   python -m ingestion test peek .workspace/FAILED/{run_id}/extract/ --sql "SELECT count(*) FROM self"
-   ```
-4. **Resume from the Point of Failure:**
-   ```bash
-   python -m ingestion resume {run_id}
-   ```
-
----
-
-## 🏁 Getting Started
-
-### Prerequisites
-
-* Python 3.11+ (managed via `uv`)
-* Ray cluster (local or distributed)
-* ClickHouse (for state telemetry and scheduling)
-
-### Setup
-
-```bash
-uv run python -m ingestion doctor   # Verify environment health
-```
-
----
-
-## 📖 Further Reading
-
-| Document | Description |
-| :--- | :--- |
-| [`docs/architecture.md`](docs/architecture.md) | Architectural Decision Records (ADRs 001–013) |
-| [`docs/component_graph.md`](docs/component_graph.md) | Mermaid component graphs for Daemon and Trigger modes |
-| [`docs/task_lifecycle.md`](docs/task_lifecycle.md) | Deep dive: provisioning → execution → telemetry |
-| [`docs/resilience_playbook.md`](docs/resilience_playbook.md) | Incident response and self-healing configuration |
-| [`docs/configuration_guide.md`](docs/configuration_guide.md) | Job YAML schema and validation rules |
+| Doc | Description |
+| --- | --- |
+| `DESIGN.md` | Decision records (activity-vs-batch, state, recovery, observability, extensibility) |
+| `ROADMAP.md` | Solution catalog — deferred features and when to reach for each |
+| `docs/architecture.md` | ADRs 001–013 |
+| `docs/component_graph.md` | Component graphs for daemon and trigger modes |
+| `docs/task_lifecycle.md` | Provisioning → execution → telemetry deep dive |
+| `docs/resilience_playbook.md` | Incident response and self-healing configuration |
+| `docs/configuration_guide.md` | Job YAML schema and validation rules |

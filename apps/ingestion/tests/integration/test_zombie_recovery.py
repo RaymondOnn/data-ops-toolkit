@@ -1,8 +1,7 @@
 import time
 
 import ray
-
-from src.core.models.task import ExecutionStatus, Task
+from ingestion.core.models.task import ExecutionStatus, Task
 
 
 def test_zombie_resurrection_on_worker_death(runtime, tmp_path):
@@ -58,12 +57,8 @@ def test_zombie_resurrection_on_worker_death(runtime, tmp_path):
     all_keys = runtime.orchestrator.tasks._get_all_keys()
 
     # Verify a WAITING key exists for this run_id
-    resurrected_key = next(
-        (k for k in all_keys if run_id in k and ":WAITING:" in k), None
-    )
-    assert (
-        resurrected_key is not None
-    ), f"Task {run_id} was not resurrected into WAITING state"
+    resurrected_key = next((k for k in all_keys if run_id in k and ":WAITING:" in k), None)
+    assert resurrected_key is not None, f"Task {run_id} was not resurrected into WAITING state"
 
     # Verify manifest reflects the state change
     task_path = runtime.orchestrator.state_store.resolve_task_path(run_id)

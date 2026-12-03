@@ -1,6 +1,5 @@
 import pytest
-
-from src.services.base import Service
+from ingestion.services.base import Service
 
 
 class MockService(Service):

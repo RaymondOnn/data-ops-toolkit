@@ -2,7 +2,7 @@ import threading
 import time
 from unittest.mock import MagicMock
 
-from libs.database.pool import QueueConnectionPool
+from database.pool import QueueConnectionPool
 
 
 class TestQueueConnectionPool:

@@ -45,7 +45,7 @@ environments:
     archive_base_path: "s3://prod-vault/archival"
     storage_options:
       s3_storage_class: "DEEP_ARCHIVE"
-      region: "us-west-2"
+      region: "ap-southeast-1"
     services:
       s3_archive:
         type: "standard_archive" # Maps to StorageArchivist

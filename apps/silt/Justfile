@@ -1,0 +1,38 @@
+set shell := ["bash", "-cu"]
+set fallback := true
+
+app_name := "REPLACE_ME"
+app_dir := source_directory()
+root_dir := clean(app_dir + "/../..")
+just := just_executable()
+
+import? "../../.env"
+import? ".env"
+
+# Optional: uncomment if this app has its own local compose stack
+# docker_compose_file := app_dir + "/infra/environments/local/local.docker-compose.yaml"
+# project_name := "toolkit-" + app_name + "-" + file_name(root_dir)
+# dc := "docker compose -p " + project_name + " -f " + docker_compose_file
+
+help:
+    @{{just}} --list
+
+# Run tests scoped to this app (inherits root `test` if omitted)
+test *args:
+    @echo "🧪 Running {{app_name}} tests..."
+    uv run --project {{root_dir}} pytest {{app_dir}}/tests {{args}}
+
+# Run the app entrypoint
+run *args:
+    @echo "🚀 Running {{app_name}}..."
+    uv run --project {{root_dir}} python -m {{app_name}} {{args}}
+
+# --- Optional App Infrastructure Recipes ---
+# docker-up: ensure-docker
+#     {{dc}} up -d --remove-orphans
+#
+# docker-down:
+#     {{dc}} down
+#
+# docker-logs:
+#     {{dc}} logs -f

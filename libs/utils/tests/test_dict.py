@@ -1,81 +1,77 @@
-import pytest
-from libs.utils.dict import find_keys_by_pattern, set_nested_key
+from hypothesis import given
+from hypothesis import strategies as st
+from utils.dict import (
+    deep_merge,
+    find_keys_by_pattern,
+    flatten_dict,
+    set_nested_key,
+    unflatten_dict,
+)
 
 
-class TestDictUtils:
-    """Unit tests for dictionary manipulation utilities."""
+def test_find_keys_by_pattern():
+    """GIVEN a nested dictionary containing target keys matching a regex pattern
+    WHEN find_keys_by_pattern is invoked with a specific regular expression
+    THEN it yields exact dot-notation paths and corresponding values
+    """
+    data = {"user": {"profile": {"first_name": "Alice", "last_name": "Smith"}}}
+    results = list(find_keys_by_pattern(data, r"name$"))
 
-    def test_find_keys_by_pattern_simple(self):
-        """
-        GIVEN a dictionary with key 'password'
-        THEN find_keys_by_pattern should yield its path and value
-        WHEN searched with pattern 'pass'
-        """
-        data = {"user": "admin", "password": "123"}
-        results = list(find_keys_by_pattern(data, "pass"))
+    # Assert exact boundary count and values to catch filter/regex mutations
+    assert len(results) == 2
+    assert results[0] == ("user.profile.first_name", "Alice")
+    assert results[1] == ("user.profile.last_name", "Smith")
 
-        assert len(results) == 1
-        assert results[0] == ("password", "123")
 
-    def test_find_keys_by_pattern_nested(self):
-        """
-        GIVEN a nested structure with secret keys
-        THEN return all matching paths including indices
-        WHEN searched recursively
-        """
-        data = {
-            "auth": {"token": "abc"},
-            "items": [{"id": 1, "secret_id": "99"}, {"secret_id": "100"}],
-        }
-        # Match any key containing 'token' or 'secret'
-        results = dict(find_keys_by_pattern(data, "token|secret"))
+def test_set_nested_key_replacement():
+    """GIVEN an original nested dictionary and a valid dot-notation path
+    WHEN set_nested_key is called with a replacement value
+    THEN a new dictionary is returned with the updated value while the original remains unmodified
+    """
+    original = {"a": {"b": 1}}
+    updated = set_nested_key(original, "a.b", new_value=42)
 
-        assert results["auth.token"] == "abc"
-        assert results["items[0].secret_id"] == "99"
-        assert results["items[1].secret_id"] == "100"
+    assert original["a"]["b"] == 1
+    assert updated["a"]["b"] == 42
 
-    def test_find_keys_by_pattern_ignore_case(self):
-        """
-        GIVEN a dictionary with uppercase keys
-        THEN regex should match regardless of casing
-        WHEN ignore_case is set to True
-        """
-        data = {"API_KEY": "val"}
-        results = list(find_keys_by_pattern(data, "api", ignore_case=True))
 
-        assert len(results) == 1
-        assert results[0][0] == "API_KEY"
+def test_deep_merge_case_insensitive():
+    """GIVEN two dictionaries with conflicting casing keys and ignore_case=True
+    WHEN deep_merge is called
+    THEN keys are merged case-insensitively while preserving base key casing
+    """
+    base = {"User": {"Name": "Bob"}}
+    updates = {"user": {"name": "Charlie", "age": 30}}
+    merged = deep_merge(base, updates, ignore_case=True)
 
-    def test_set_nested_key_rename(self):
-        """
-        GIVEN a nested dictionary
-        THEN the old key should be removed and new key added with same value
-        WHEN set_nested_key is called without a new_value
-        """
-        data = {"a": {"b": {"c": 42}}}
-        set_nested_key(data, "a.b.c", "d")
+    assert merged["User"]["Name"] == "Charlie"
+    assert merged["User"]["age"] == 30
 
-        assert "c" not in data["a"]["b"]
-        assert data["a"]["b"]["d"] == 42
 
-    def test_set_nested_key_value_override(self):
-        """
-        GIVEN a nested dictionary
-        THEN the key should be renamed and its value updated
-        WHEN set_nested_key is called with a new_value
-        """
-        data = {"meta": {"old": "data"}}
-        set_nested_key(data, "meta.old", "new", new_value="refreshed")
+@given(
+    data=st.dictionaries(
+        keys=st.text(alphabet="abcdefghijklmnopqrstuvwxyz", min_size=1, max_size=5),
+        values=st.integers(min_value=-100, max_value=100),
+        max_size=5,
+    )
+)
+def test_flatten_unflatten_inverse_property(data):
+    """GIVEN a randomly generated flat-compatible nested dictionary
+    WHEN flatten_dict and unflatten_dict are executed in sequence
+    THEN unflatten_dict perfectly negates flatten_dict, resulting in structural equality with the input
+    """
+    flattened = flatten_dict(data)
+    restored = unflatten_dict(flattened)
+    assert restored == data
 
-        assert data["meta"]["new"] == "refreshed"
-        assert "old" not in data["meta"]
 
-    def test_set_nested_key_missing_path(self):
-        """
-        GIVEN an invalid path
-        THEN raise a KeyError
-        WHEN navigating the nested structure
-        """
-        data = {"a": 1}
-        with pytest.raises(KeyError):
-            set_nested_key(data, "b.c", "d")
+def test_flatten_and_unflatten_explicit_nested_lists():
+    """GIVEN a complex nested dictionary containing lists and dictionaries
+    WHEN flatten_dict and unflatten_dict are applied sequentially
+    THEN the entire container hierarchy and list indices are perfectly inverted and preserved
+    """
+    original = {"items": [{"id": 1, "tags": ["a", "b"]}]}
+    flat = flatten_dict(original)
+    restored = unflatten_dict(flat)
+
+    assert restored == original

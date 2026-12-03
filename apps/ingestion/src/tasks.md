@@ -1,5 +1,5 @@
 incorporate data retention policies i.e. can keep data for 1 year
-error_handling / exception hook /.
+error_handling / exception hook / separate task and app exceptions
 [x] disable self-healing
 feature flags
 work on CD process.
@@ -7,7 +7,6 @@ work on CD process.
 - regression testing
 bug: check updates
 qn: change fallback in TaskCache to build from manifest
-qn: daemon mode + overrides
 idea: saving to filesystem -> data lakes
 idea: bash pipe input and output
 idea: new stages: download, iterate, parse for ai pipeline
@@ -30,18 +29,42 @@ idea: add lakehouse client i.e. iceberg, delta
 idea: add api clients
 qn: rerun the entire stage or saving progress. especially for api pagination
 idea: config via sql (dbt-style)
-idea: late-arriving data: allow reingesting partition dates a few days back
+idea: late-arriving data: allow reingesting partition dates a few days
+add partition field for config to address looping over partitions
+
+
+
 
 - database mode: truncate / incremental (update_key) / snapshot / cdc
+zomie recovery
 check if hooks can trigger other hooks on failure.
 meta_repo: schema evo missing schema info
 file glob using YYYY, MM, DD
+api clients
+quarantine: just bad column or whole row, capture exception
 ----------
 add is_backfill
-timeout monitor
+timeout monitor: timeout vs duration threshold
 transform_config for python func
 terraform for local env
 split taskworkspace
+test suite
+
+
+
+quarantine ledger
+refactor Tryaginlater
+refactor ServiceMonitor
+Migration to Trigger only
+Rework CLI entrypoint, link backill flag
+Re-design the custom transform function process
+Dry-run mode - for mass generate dependency graphs
+Regression Testing
+Schema Management Object
+upon init, task queue declare persisted jobs in queue. Option to clear
+runvars to include source metadata.
+
+
 
 
 

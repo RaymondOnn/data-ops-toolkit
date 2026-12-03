@@ -1,4 +1,4 @@
-from src.utils.exceptions import RollbackRequired, TryAgainLater
+from ingestion.utils.exceptions import RollbackRequired, TryAgainLater
 
 
 class TestAppExceptions:
@@ -10,9 +10,7 @@ class TestAppExceptions:
         THEN the exception should store these attributes correctly
         WHEN TryAgainLater is instantiated
         """
-        exc = TryAgainLater(
-            reason="Connection timeout", wait_seconds=60, service_name="ClickHouse"
-        )
+        exc = TryAgainLater(reason="Connection timeout", wait_seconds=60, service_name="ClickHouse")
 
         assert exc.reason == "Connection timeout"
         assert exc.wait_seconds == 60

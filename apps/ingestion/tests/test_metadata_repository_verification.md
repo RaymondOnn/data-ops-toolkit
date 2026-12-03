@@ -1,11 +1,11 @@
-# MetadataRepository Test Verification Plan
+# Metastore Test Verification Plan
 
-This document outlines the test verification strategy and test scenarios for `MetadataRepository` in `apps/ingestion/src/repositories/metadata.py`.
+This document outlines the test verification strategy and test scenarios for `Metastore` in `apps/ingestion/src/repositories/metadata.py`.
 
 ---
 
 ## 1. Scope & Objectives
-- **Unit Isolation**: Verify that `MetadataRepository` correctly forwards configuration to `ServiceFactory.get(**connection_kwargs)` and exposes domain methods.
+- **Unit Isolation**: Verify that `Metastore` correctly forwards configuration to `ServiceFactory.get(**connection_kwargs)` and exposes domain methods.
 - **Domain Operations Verification**: Test all core metadata DB operations without needing raw SQL in domain modules:
   1. Task State Store (`get_task_state`, `update_task_status`)
   2. Timeout Monitor (`record_heartbeat`, `fetch_stale_tasks`)
@@ -17,7 +17,7 @@ This document outlines the test verification strategy and test scenarios for `Me
 ## 2. Test Verification Scenarios
 
 ### A. Repository Instantiation & Lazy Service Loading
-- **Scenario**: Initialize `repo = MetadataRepository(type="postgres_db", host="localhost", port=5432)`.
+- **Scenario**: Initialize `repo = Metastore(type="postgres_db", host="localhost", port=5432)`.
 - **Verification**:
   - `_db_service` is `None` upon `__init__`.
   - Accessing `repo.db` triggers `ServiceFactory.get(**connection_kwargs)`.
@@ -61,7 +61,7 @@ This document outlines the test verification strategy and test scenarios for `Me
 ### G. Operational Digest Notification Service & CLI Command
 - **Scenario**: Invoke `OperationalDigestService.send_digest()` or `uv run ingestion notify digest -r dev@company.com`.
 - **Verification**:
-  - Queries `MetadataRepository.get_unnotified_schema_changes()` and `get_unnotified_empty_result_sets()`.
+  - Queries `Metastore.get_unnotified_schema_changes()` and `get_unnotified_empty_result_sets()`.
   - Formats HTML & plain-text email sections via `DigestSection` (`msgspec.Struct`).
   - Formats `📭 Empty Result Sets Processed (SUCCESS)` digest section for tasks where `is_empty_result_set=True` in `FULL_MANIFEST`.
   - Sends email via `EmailClient`.
@@ -71,9 +71,9 @@ This document outlines the test verification strategy and test scenarios for `Me
 ### H. 0-Row Verification & `TaskManifest.is_empty_result_set` Propagation
 - **Scenario**: Execute pipeline stage with 0 rows.
 - **Verification**:
-  - First attempt: `ExecutionStage.validate_row_count()` raises `RollbackRequired` to force re-attempt.
-  - Re-attempt: `ExecutionStage.validate_row_count()` sets `task.manifest.is_empty_result_set = True` and returns `True`.
-  - `PublishStage`: Detects `task.manifest.is_empty_result_set == True`, logs warning, and safely skips `sink.promote()` / `TRUNCATE TABLE`.
+  - First attempt: `Activity.validate_row_count()` raises `RollbackRequired` to force re-attempt.
+  - Re-attempt: `Activity.validate_row_count()` sets `task.manifest.is_empty_result_set = True` and returns `True`.
+  - `PublishActivity`: Detects `task.manifest.is_empty_result_set == True`, logs warning, and safely skips `sink.promote()` / `TRUNCATE TABLE`.
 
 ---
 

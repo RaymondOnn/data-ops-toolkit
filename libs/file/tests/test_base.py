@@ -2,13 +2,13 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-from fsspec import AbstractFileSystem
-from libs.file.clients.base import (
+from file.clients.base import (
     FileSkill,
     FileSystemClient,
     FileSystemProtocol,
     create_fs_client,
 )
+from fsspec import AbstractFileSystem
 
 
 class MockFileSystemClient(FileSystemClient):

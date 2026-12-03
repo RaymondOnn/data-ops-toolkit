@@ -1,7 +1,6 @@
 import pytest
-
-from src.core.models.task.enums import TaskRef
-from src.utils.constants import CACHE_TASK_NAMESPACE
+from ingestion.core.models.task.enums import TaskRef
+from ingestion.utils.constants import CACHE_TASK_NAMESPACE
 
 
 @pytest.fixture
@@ -74,16 +73,13 @@ def test_task_ref_build(sample_ref):
     """
     # Default build
     key = sample_ref.build()
-    expected = (
-        f"{CACHE_TASK_NAMESPACE}:RUNNING:extract:daily_sales:orders:2024-01-01:abc-123"
-    )
+    expected = f"{CACHE_TASK_NAMESPACE}:RUNNING:extract:daily_sales:orders:2024-01-01:abc-123"
     assert key == expected
 
     # Override build
     key_updated = sample_ref.build(status="SUCCESS", stage="transform")
     expected_updated = (
-        f"{CACHE_TASK_NAMESPACE}:SUCCESS:transform:daily_sales:"
-        f"orders:2024-01-01:abc-123"
+        f"{CACHE_TASK_NAMESPACE}:SUCCESS:transform:daily_sales:orders:2024-01-01:abc-123"
     )
     assert key_updated == expected_updated
 

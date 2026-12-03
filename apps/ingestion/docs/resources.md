@@ -1,7 +1,7 @@
 ``` mermaid
 
 graph LR
-    Input[Extract Stage Start] --> Count[Get Total Row Count]
+    Input[Extract Activity Start] --> Count[Get Total Row Count]
     Count --> Width[Width Factor: Columns x Rows]
     Width --> Calc{Calculate Workers}
     Calc -->|Wide Data| Few[Fewer rows per worker]

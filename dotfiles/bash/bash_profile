@@ -1,0 +1,6 @@
+# ~/.bash_profile - Login shell configuration
+# Deployed via dotfiles to ensure SSH login sessions source ~/.bashrc
+
+if [ -f "$HOME/.bashrc" ]; then
+    . "$HOME/.bashrc"
+fi

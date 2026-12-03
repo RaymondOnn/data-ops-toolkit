@@ -3,24 +3,25 @@
 This document illustrates the structural dependencies between modules and the logical execution flow of the ingestion pipeline.
 
 ## 1. Module-Level Hierarchy
+
 This graph shows how the `ingestion` app consumes the shared `libs/` layer and how internal components are coupled.
 
 ```mermaid
 graph TD
     subgraph APPS ["apps/ingestion (The Orchestrator)"]
-        CLI["CLI (Typer/Actions)"]
-        RT["Runtime (Daemon/Trigger)"]
+        CLI["CLI (Typer Entrypoints)"]
+        RT["Runtime (Trigger / Daemon)"]
         ORCH["Core Orchestrator"]
         STG["Execution Stages"]
-        STRAT["Strategies (Extract/Transform/Load)"]
+        SRV["Service Adapters"]
     end
 
-    subgraph LIBS ["libs/ (Shared Core)"]
+    subgraph LIBS ["libs/ (Shared Core Libraries)"]
         DB["libs/database"]
         FILE["libs/file"]
         RES["libs/resilience"]
-        CACHE["libs/cache"]
-        AUTH["libs/auth"]
+        STOR["libs/storage"]
+        CRED["libs/credentials"]
         UTILS["libs/utils"]
     end
 
@@ -28,54 +29,48 @@ graph TD
     CLI --> RT
     RT --> ORCH
     ORCH --> STG
-    STG --> STRAT
+    STG --> SRV
 
     %% App to Lib Dependencies
-    ORCH --> CACHE
+    ORCH --> STOR
     ORCH --> RES
-
-    STG --> FILE
-    STG --> DB
-
-    STRAT --> UTILS
-    STRAT --> FILE
+    SRV --> DB
+    SRV --> FILE
+    SRV --> CRED
+    STG --> UTILS
 
     %% Lib to Lib Dependencies
-    DB --> AUTH
+    DB --> CRED
     DB --> RES
-    FILE --> AUTH
+    FILE --> CRED
     FILE --> UTILS
-    RES --> CACHE
+    RES --> STOR
 ```
 
-## 2. Execution Stage Dependencies (The Pipeline)
-This graph represents the state-machine transitions and physical data dependencies. A failure in an upstream stage typically triggers a `RollbackRequired` or quarantine logic.
+## 2. Execution Activity Dependencies (The Pipeline)
 
 ```mermaid
 graph LR
-    START((Start)) --> EXTRACT[Extract Stage]
-
-    subgraph COMPUTE ["Ray Distributed Work"]
-        EXTRACT --> TRANSFORM[Transform Stage]
-        TRANSFORM --> WRITE[Write Stage]
-    end
-
-    WRITE --> PUBLISH[Publish Stage]
-    PUBLISH --> ARCHIVE[Archive Stage]
+    START((Start)) --> EXTRACT[Extract Activity]
+    EXTRACT --> TRANSFORM[Transform Activity]
+    TRANSFORM --> WRITE[Write Activity]
+    WRITE --> PUBLISH[Publish Activity]
+    PUBLISH --> ARCHIVE[Archive Activity]
     ARCHIVE --> END((Finish))
 
     %% Data Dependencies
-    EXTRACT -.->|Source Artifacts| TRANSFORM
+    EXTRACT -.->|Parquet Chunks| TRANSFORM
     TRANSFORM -.->|Transformed Parquet| WRITE
     WRITE -.->|Staging Table| PUBLISH
+    PUBLISH -.->|Confirmed Target| ARCHIVE
 
     %% Self-Healing Loops
-    TRANSFORM -- Missing Data --> EXTRACT
-    WRITE -- Missing Data --> TRANSFORM
+    TRANSFORM -- Missing Input --> EXTRACT
+    WRITE -- Missing Staging --> TRANSFORM
     PUBLISH -- Count Mismatch --> WRITE
 ```
 
 ## Summary of Coupling
 
-- **Loose Coupling (Services)**: The stages depend on `ServiceFactory`, not concrete implementations like `ClickHouseService`. This allows the engine to support new databases without modifying the orchestrator core.
-- **Strong Coupling (State)**: All components are strongly coupled to the `ExecutionContext` and `TaskManifest`. This ensures a single source of truth for the "Physical State" on disk.
+- **Loose Coupling (Services)**: Stages interact strictly with abstract interfaces (`Source`, `Sink`, `DatabaseClient`) provided by `ServiceFactory`. Adding Snowflake, Databricks, or Delta Lake requires no core orchestrator modifications.
+- **Strong Coupling (State)**: Execution stags are strictly coupled to `ExecutionContext` and `TaskManifestFile` to preserve deterministic state recovery across worker failures.

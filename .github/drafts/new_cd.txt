@@ -1,0 +1,404 @@
+name: Monorepo Sovereign Deployment Train
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target Server Environment'
+        required: true
+        default: 'production'
+        type: choice
+        options:
+          - staging
+          - production
+
+concurrency:
+  group: deploy-${{ github.event.inputs.environment || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment }}
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Parse Matrix and State from Release PR
+        id: parse_matrix
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR_DATA=$(gh pr list --base release/production --head main --state open --json number,labels,headRefOid --jq '.[0]')
+
+          if [ -z "$PR_DATA" ] || [ "$PR_DATA" = "null" ]; then
+            echo "❌ ERROR: No active Release PR found!"
+            exit 1
+          fi
+
+          PR_NUMBER=$(echo "$PR_DATA" | jq -r '.number')
+          TARGET_SHA=$(echo "$PR_DATA" | jq -r '.headRefOid')
+          LABELS=$(echo "$PR_DATA" | jq -r '.labels[].name' 2>/dev/null || true)
+
+          DEPLOY_LIST=()
+          for label in $LABELS; do
+            if [[ "$label" =~ ^deploy: ]]; then DEPLOY_LIST+=("${label#deploy:}"); fi
+          done
+
+          for app in "${DEPLOY_LIST[@]}"; do
+            if [ ! -d "apps/$app" ]; then
+              echo "❌ ERROR: Directory 'apps/$app' does not exist! Check labels on PR #$PR_NUMBER."
+              exit 1
+            fi
+          done
+
+          if [ ${#DEPLOY_LIST[@]} -eq 0 ]; then
+            echo "❌ ERROR: No authorized 'deploy:<app_name>' labels found. Aborting."
+            exit 1
+          fi
+
+          echo "deploy_apps=${DEPLOY_LIST[*]}" >> $GITHUB_OUTPUT
+          echo "pr_number=$PR_NUMBER" >> $GITHUB_OUTPUT
+          echo "sha=$TARGET_SHA" >> $GITHUB_OUTPUT
+
+      - name: Configure SSH Keys
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "${{ secrets.SERVER_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Calculate Release Train Version
+        id: get_version
+        run: |
+          VERSION="$(date +'%Y.%m.%d').0"
+          PATCH=0
+          while git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; do
+            PATCH=$((PATCH + 1))
+            VERSION="$(date +'%Y.%m.%d').$PATCH"
+          done
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag_version=v$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Execute Atomic Symlink Server Deployment & Garbage Collection
+        run: |
+          VERSION_TAG="${{ steps.get_version.outputs.tag_version }}"
+          TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+
+          for APP in ${{ steps.parse_matrix.outputs.deploy_apps }}; do
+            echo "------------------------------------------------------------"
+            echo "Executing Atomic Deployment Flow for: $APP"
+            echo "------------------------------------------------------------"
+
+            APP_ROOT="${{ secrets.SERVER_DEST_DIR }}/$APP"
+            VERSION_DIR="$APP_ROOT/versions/${APP}_${TIMESTAMP}"
+            LIVE_SYMLINK="$APP_ROOT/live"
+            TEMP_SYMLINK="$APP_ROOT/live_tmp"
+
+            # 1. Ensure directory structure exists on target server
+            ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} "mkdir -p $VERSION_DIR"
+
+            # 2. Rsync code into isolated version directory
+            rsync -az --exclude='__pycache__/' --exclude='.venv/' \
+              apps/$APP/ ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:$VERSION_DIR/
+
+            # 3. Write Server-Side Sovereign State Manifest
+            MANIFEST_JSON="{\"app\":\"$APP\",\"version\":\"$VERSION_TAG\",\"deployed_at\":\"$(date -u)\",\"commit\":\"${{ steps.parse_matrix.outputs.sha }}\"}"
+            ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} "echo '$MANIFEST_JSON' > $VERSION_DIR/release_manifest.json"
+
+            # 4. Atomic Kernel Symlink Swap
+            ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} "
+              ln -sfn $VERSION_DIR $TEMP_SYMLINK && \
+              mv -Tf $TEMP_SYMLINK $LIVE_SYMLINK
+            "
+
+            # 5. Garbage Collection (Keep current live + 3 previous versions for rollback cushion)
+            echo "🧹 Running deployment volume garbage collection on remote host..."
+            ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} "
+              cd $APP_ROOT/versions && ls -1t | tail -n +5 | xargs rm -rf 2>/dev/null || true
+            "
+          done
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Generate Changelog & Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.get_version.outputs.tag_version }}"
+
+          CHANGELOG_TEXT=$(uv run --with git-cliff git-cliff \
+            --github-repo "${{ github.repository }}" \
+            --github-token "${{ secrets.GITHUB_TOKEN }}" \
+            --tag "$VERSION")
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@://github.com"
+          git tag -a "$VERSION" -m "Deployed Matrix: ${{ steps.parse_matrix.outputs.deploy_apps }}"
+          git push origin "$VERSION"
+
+          echo "$CHANGELOG_TEXT" | gh release create "$VERSION" \
+            --target "${{ steps.parse_matrix.outputs.sha }}" \
+            --title "Deployment Release Train $VERSION" \
+            --notes-file -
+
+      - name: Post Summary, Clean Labels & Fast-Forward Branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR_NUM="${{ steps.parse_matrix.outputs.pr_number }}"
+          VERSION="${{ steps.get_version.outputs.tag_version }}"
+
+          SUMMARY_COMMENT="### ✅ Deployment Train Successful\n- **Release Version:** \`$VERSION\`\n- **Target Server Env:** \`${{ github.event.inputs.environment }}\`\n- **Apps Sync'd:** \`${{ steps.parse_matrix.outputs.deploy_apps }}\`\n\nBranch fast-forwarded. Closing tracking window."
+          gh pr comment "$PR_NUM" --body "$SUMMARY_COMMENT"
+
+          for APP in ${{ steps.parse_matrix.outputs.deploy_apps }}; do
+            gh pr edit "$PR_NUM" --remove-label "deploy:$APP" || true
+          done
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@://github.com"
+          git fetch origin release/production
+          git checkout release/production
+          git merge ${{ steps.parse_matrix.outputs.sha }} --ff-only
+          git push origin release/production
+
+
+
+---
+
+name: Release PR Manager
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: # Manual override backup button
+
+jobs:
+  manage_pr:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Ensure Release PR Exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          OPEN_PR=$(gh pr list --base release/production --head main --state open --json number --jq '.[0].number')
+
+          if [ -n "$OPEN_PR" ] && [ "$OPEN_PR" != "null" ]; then
+            echo "ℹ️ Release Coordinator PR is already active at #$OPEN_PR."
+          else
+            echo "🚀 No active release window found. Initializing new Release Coordinator PR..."
+            gh pr create \
+              --base release/production \
+              --head main \
+              --title "🚂 Production Deployment Train Queue" \
+              --body "### 🚂 Live Deployment Train Manifesto\n\n*Dashboard initializing... The background status worker is building the checklist now.*"
+          fi
+
+---
+
+name: Release PR Live Queue Manifesto
+
+on:
+  pull_request:
+    types: [opened, synchronize, labeled, unlabeled]
+    branches:
+      - release/production
+
+jobs:
+  update_manifesto:
+    if: github.event.pull_request.head.ref == 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Auto-Label Changed Apps & Build Dashboard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR_NUMBER="${{ github.event.pull_request.number }}"
+          EVENT_ACTION="${{ github.event.action }}"
+
+          # 1. Identify which app folders have modified files between production and main
+          CHANGED_FOLDERS=$(git diff --name-only origin/release/production...origin/main | grep '^apps/' | cut -d'/' -f2 | sort -u || true)
+
+          # 2. Auto-apply 'deploy:<app>' labels ONLY when the PR is opened or new code is pushed
+          # (Skips auto-labeling on 'unlabeled' events so humans can still manually remove a label)
+          if [[ "$EVENT_ACTION" == "opened" || "$EVENT_ACTION" == "synchronize" ]]; then
+            for APP in $CHANGED_FOLDERS; do
+              if [ -d "apps/$APP" ]; then
+                echo "🏷️ Auto-labeling changed app: deploy:$APP"
+                gh pr edit "$PR_NUMBER" --add-label "deploy:$APP" || true
+              fi
+            done
+          fi
+
+          # 3. Fetch fresh list of active labels after auto-labeling
+          ACTIVE_LABELS=$(gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name' 2>/dev/null || true)
+
+          # 4. Build the Live Status Dashboard
+          DASHBOARD="### 🚂 Live Deployment Train Manifesto\n"
+          DASHBOARD="$DASHBOARD\nThis dashboard tracks changes waiting on \`main\` relative to production. Changed apps are **auto-labeled** when code merges; uncheck a label to hold an app back.\n\n"
+          DASHBOARD="$DASHBOARD| Application | Unreleased Changes? | Deployment Authorization Status |\n"
+          DASHBOARD="$DASHBOARD| :--- | :---: | :--- |\n"
+
+          for app_dir in apps/*/; do
+            [ -d "$app_dir" ] || continue
+            APP=$(basename "$app_dir")
+            HAS_CHANGES="❌ No"
+
+            if echo "$CHANGED_FOLDERS" | grep -q -x "$APP"; then
+              COMMIT_COUNT=$(git log --oneline origin/release/production..origin/main -- "apps/$APP" | wc -l)
+              HAS_CHANGES="⚠️ **Yes** ($COMMIT_COUNT commits)"
+            fi
+
+            STATUS="🛑 *Standing By (Not Labeled)*"
+            if echo "$ACTIVE_LABELS" | grep -q -x "deploy:$APP"; then
+              if [ "$HAS_CHANGES" = "❌ No" ]; then
+                STATUS="🔲 *Labeled (No code changes to copy)*"
+              else
+                STATUS="🚀 **AUTHORIZED FOR DEPLOYMENT**"
+              fi
+            fi
+            DASHBOARD="$DASHBOARD| \`apps/$APP\` | $HAS_CHANGES | $STATUS |\n"
+          done
+
+          echo "BODY<<EOF" >> $GITHUB_ENV
+          echo -e "$DASHBOARD" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
+
+      - name: Overwrite PR Description Body
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr edit ${{ github.event.pull_request.number }} --body "$BODY"
+
+
+---
+
+name: Automated Emergency Revert
+
+on:
+  pull_request:
+    types: [labeled]
+
+jobs:
+  auto_revert:
+    if: github.event.pull_request.merged == true && github.event.label.name == 'emergency-revert'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Execute Automated Revert Push
+        run: |
+          MERGE_SHA="${{ github.event.pull_request.merge_commit_sha }}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@://github.com"
+
+          echo "🔄 Automatically reverting merge commit $MERGE_SHA..."
+          # Note: Use -m 1 for standard merge commits; omit -m 1 if your repo enforces Squash/Rebase merges
+          git revert -m 1 --no-edit "$MERGE_SHA" || git revert --no-edit "$MERGE_SHA"
+
+          git push origin main
+
+          gh pr comment ${{ github.event.pull_request.number }} --body "🚨 **Emergency Veto Active:** This PR has been automatically reverted on \`main\` to keep the deployment train pristine."
+
+
+---
+
+[changelog]
+header = """
+## 🚂 Monorepo Release Overview
+
+> [!NOTE]
+> This deployment train was manually dispatched and evaluated across the workspace history.
+"""
+
+body = """
+{% if version %}
+### 📦 Release Version: {{ version }}
+{% endif %}
+
+#### 📝 Detailed Change Log
+{% for group, commits in commits | group_by(attribute="group") %}
+##### {{ group }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}{{ commit.message | upper_first }} ({{ commit.id | truncate(length=7, end="") }}) by @{{ commit.author.name }}
+{% endfor %}
+{% endfor %}
+"""
+
+footer = """
+---
+*Generated automatically by git-cliff operations.*
+"""
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+
+commit_parsers = [
+    { message = "^feat", group = "✨ Features" },
+    { message = "^fix", group = "🐛 Bug Fixes" },
+    { message = "^doc", group = "📚 Documentation" },
+    { message = "^perf", group = "⚡ Performance Improvements" },
+    { message = "^refactor", group = "🔨 Code Refactoring" },
+    { message = "^chore", group = "⚙️ Maintenance & Operations" },
+    { message = ".*", group = "📦 Other Structural Changes" },
+]
+
+commit_preprocessors = [
+    { pattern = "chore\\(release\\):.*", replace = "" }
+]
+
+filter_commits = false
+tag_pattern = "v[0-9]*"
+
+---
+
+1. Automation Opportunities Enabled by the Release PR
+
+Shifting to a long-lived Release Pull Request opens up advanced infrastructure automation patterns that are impossible when running deployments directly from commits or tags.
+• The Live Queue Manifesto (Dynamic Checklists):
+Every time a developer merges code to main, a background workflow can run a quick git diff between main and release/production.
+It can then automatically overwrite the description body of the Release PR to display a live checklist showing exactly which applications have unreleased changes (e.g., [ ] apps/app_one (3 commits waiting)).
+Developers can see precisely what they are about to deploy at a single glance.
+• Auto-Labeling Bots:
+Instead of relying on human developers to click through the GitHub UI and manually check labels, you can write a short automation rule that scans incoming commit messages or folder paths.
+If a commit touches files inside apps/app_three/, the automation bot will use the GitHub API to instantly slap the deploy:app_three label onto the Release PR.
+• Smart Dependency Traversal:
+If your monorepo contains shared data modules or common internal libraries (e.g., shared/db_utils/), your automation pipeline can map out internal dependencies.
+If a developer changes shared/db_utils/, the bot can trace which applications consume that module and automatically queue them up for deployment by adding all their respective labels.
+• Pre-Deployment dry-runs:
+You can hook your validation scripts, linters, or staging dry-runs up to the Release PR.
+The moment a deploy:app_one label is added, a background job can run tests only on app_one and post a comment with a ✅ or ❌ status before the operator ever hits the deploy button.

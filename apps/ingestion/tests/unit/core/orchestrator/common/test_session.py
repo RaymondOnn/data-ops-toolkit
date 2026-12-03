@@ -1,10 +1,9 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-
-from src.core.models.task.enums import TaskIdentity, TaskRef
-from src.core.models.task.status import ExecutionStatus
-from src.core.orchestrator.common.session import TaskSession
+from ingestion.core.models.task.enums import TaskIdentity, TaskRef
+from ingestion.core.models.task.status import ExecutionStatus
+from ingestion.core.orchestrator.common.session import TaskSession
 
 
 class TestTaskSession:
@@ -28,9 +27,7 @@ class TestTaskSession:
             partition_date="2024-01-01",
             run_id="run_uuid",
         )
-        return TaskRef(
-            identity=identity, status=ExecutionStatus.PENDING, stage="EXTRACT"
-        )
+        return TaskRef(identity=identity, status=ExecutionStatus.PENDING, stage="EXTRACT")
 
     @patch("apps.ingestion.src.core.orchestrator.common.session.Task")
     @patch("apps.ingestion.src.core.orchestrator.common.session.setup_logger")

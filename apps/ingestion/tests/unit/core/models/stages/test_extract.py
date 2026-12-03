@@ -2,14 +2,13 @@ from unittest.mock import MagicMock
 
 import polars as pl
 import pytest
-
-from src.core.models.stages.extract import ExtractStage
-from src.core.stages.types import Stage
+from ingestion.core.activities.types import ActivityType
+from ingestion.core.models.stages.extract import ExtractActivity
 
 
 @pytest.fixture
 def extract_stage():
-    return ExtractStage(Stage.EXTRACT)
+    return ExtractActivity(ActivityType.EXTRACT)
 
 
 def test_merge_schemas_basic(extract_stage):

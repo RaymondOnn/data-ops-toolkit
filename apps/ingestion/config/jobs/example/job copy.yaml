@@ -8,7 +8,7 @@ job:
     service_ref: "clickhouse"
 
 
-  # ── Action & Stage Level Defaults ──────────────────────────────────────────
+  # ── Action & Activity Level Defaults ──────────────────────────────────────────
   # Global output envelope applied to all step executions
   mode: incremental # Loading Strategy: delta (update_key) | append | truncate | cdc | backfill
   update_key: last_updated_ts

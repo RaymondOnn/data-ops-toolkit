@@ -1,0 +1,64 @@
+name: 'Ensure Bash Commands'
+description: 'Install missing CLI commands (aws, rsync, jq, unzip, curl) idempotently'
+
+inputs:
+  commands:
+    description: 'Space-separated list of commands to ensure. Supported: aws, rsync, jq, unzip, curl'
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: Ensure commands
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.commands }}
+      run: |
+        set -euo pipefail
+
+        MISSING=()
+        for t in $TOOLS; do
+          command -v "$t" >/dev/null 2>&1 || MISSING+=("$t")
+        done
+
+        if [ ${#MISSING[@]} -eq 0 ]; then
+          echo "All commands present: $TOOLS"
+          exit 0
+        fi
+
+        echo "Installing missing: ${MISSING[*]}"
+
+        # apt packages
+        APT_PKGS=()
+        for t in "${MISSING[@]}"; do
+          case "$t" in
+            rsync|jq|unzip|curl) APT_PKGS+=("$t") ;;
+            aws) ;;   # handled separately below
+            *) echo "❌ Unknown tool: $t" >&2; exit 1 ;;
+          esac
+        done
+
+        if [ ${#APT_PKGS[@]} -gt 0 ]; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "${APT_PKGS[@]}"
+        fi
+
+        if printf '%s\n' "${MISSING[@]}" | grep -qx aws; then
+          curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscli.zip
+          unzip -q /tmp/awscli.zip -d /tmp
+          sudo /tmp/aws/install
+          rm -rf /tmp/awscli.zip /tmp/aws
+        fi
+
+        for t in "${MISSING[@]}"; do
+          command -v "$t" >/dev/null 2>&1 \
+            || { echo "❌ still missing after install: $t" >&2; exit 1; }
+        done
+        echo "✅ commands ready: $TOOLS"
+
+    - name: Self-test
+      run: |
+          for t in ${{ inputs.commands }}; do
+          command -v "$t" >/dev/null 2>&1 || { echo "❌ $t missing"; exit 1; }
+          done
+      shell: bash

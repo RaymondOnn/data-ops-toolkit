@@ -1,9 +1,8 @@
 from unittest.mock import MagicMock
 
 import pytest
-
-from src.core.models.task.enums import TaskIdentity
-from src.core.orchestrator.common.signals import (
+from ingestion.core.models.task.enums import TaskIdentity
+from ingestion.core.orchestrator.common.signals import (
     SignalEvent,
     SignalProcessor,
 )

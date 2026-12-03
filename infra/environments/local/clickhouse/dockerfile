@@ -1,0 +1,44 @@
+# Stage 1: Use uv to prepare dependencies in a separate build stage
+FROM python:3.12-slim AS builder
+
+# Copy the uv binary from the official image into a shell-enabled environment
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# Install croniter into a specific target directory
+# This avoids needing a virtualenv inside the ClickHouse image
+RUN uv pip install --no-cache --target /packages croniter && \
+    find /packages -name "__pycache__" -type d -exec rm -rf {} + && \
+    find /packages -name "*.pyc" -delete && \
+    find /packages -name "*.dist-info" -type d -exec rm -rf {} +
+
+# Stage 2: Final ClickHouse image
+FROM clickhouse/clickhouse-server:latest
+
+# Suppress Python from writing pyc files and buffering logs
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/usr/local/lib/python3.12/dist-packages
+
+# Install Python runtime and timezone data (no pip, no build tools)
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends python3 tzdata && \
+    apt-get purge -y --auto-remove && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /usr/share/doc/* /usr/share/man/*
+
+# Copy the pre-installed packages from the builder stage
+# We target dist-packages which is a standard path for Debian/Ubuntu
+COPY --from=builder /packages /usr/local/lib/python3.12/dist-packages/
+
+# Copy initialization scripts into the image
+# We use sed to remove potential Windows CRLF line endings and ensure it is executable
+COPY init_databases.sh /docker-entrypoint-initdb.d/init_databases.sh
+RUN sed -i 's/\r$//' /docker-entrypoint-initdb.d/init_databases.sh && \
+    chmod +x /docker-entrypoint-initdb.d/init_databases.sh
+
+# Healthcheck to ensure the server is ready to accept queries
+HEALTHCHECK --interval=5s --timeout=5s --retries=5 \
+    CMD clickhouse-client \
+        --user "${CLICKHOUSE_USER:-default}" \
+        --password "${CLICKHOUSE_PASSWORD:-password}" \
+        --query "SELECT 1" || exit 1

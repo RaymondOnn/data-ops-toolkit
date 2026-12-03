@@ -1,13 +1,12 @@
 from datetime import datetime
 
 import pytest
-
-from src.core.contexts.task import (
+from ingestion.core.contexts.task import (
     ExtractConfig,
     TaskContext,
     load_context,
 )
-from src.core.orchestrator.enums import TaskRecord
+from ingestion.core.orchestrator.enums import TaskRecord
 
 
 def test_placeholder():

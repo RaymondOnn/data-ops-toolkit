@@ -4,14 +4,13 @@ from unittest.mock import MagicMock
 
 import polars as pl
 import pytest
-from libs.database.clients.base import DBClient
-from libs.resilience.circuit_breaker import CircuitOpen
-
-from src.services.database.base import (
+from database.clients.base import DBClient
+from ingestion.services.database.base import (
     DatabaseService,
     DatabaseSink,
     DatabaseSource,
 )
+from resilience.circuit_breaker import CircuitOpen
 
 
 # Mock DBClient for testing DatabaseService
@@ -35,9 +34,7 @@ class MockDBClient(DBClient):
         yield pl.DataFrame({"col": [1]})
 
     def partition_load(self, table_name, num_workers=10, filter_condition=None):
-        return {
-            f"SELECT * FROM {table_name} WHERE part = {i}" for i in range(num_workers)
-        }
+        return {f"SELECT * FROM {table_name} WHERE part = {i}" for i in range(num_workers)}
 
     def get_schema(self, fq_table):
         return pl.DataFrame()
@@ -67,9 +64,7 @@ class TestDatabaseService:
             def client(self) -> DBClient:
                 return mock_db_client
 
-            def count_units(
-                self, target: str, filter_condition: str | None = None
-            ) -> int:
+            def count_units(self, target: str, filter_condition: str | None = None) -> int:
                 return 100
 
         return ConcreteDatabaseService(name="test-db", host="localhost")
@@ -135,9 +130,7 @@ class TestDatabaseService:
         WHEN execute_batch is called
         """
         del db_service.client.execute_batch  # Simulate missing method
-        with pytest.raises(
-            NotImplementedError, match="does not support batch execution"
-        ):
+        with pytest.raises(NotImplementedError, match="does not support batch execution"):
             db_service.execute_batch("INSERT ...", [{"id": 1}])
 
 
@@ -153,9 +146,7 @@ class TestDatabaseSource:
             def client(self) -> DBClient:
                 return mock_db_client
 
-            def count_units(
-                self, target: str, filter_condition: str | None = None
-            ) -> int:
+            def count_units(self, target: str, filter_condition: str | None = None) -> int:
                 return 100
 
         return ConcreteDatabaseSource(name="test-db-source", host="localhost")
@@ -186,9 +177,7 @@ class TestDatabaseSource:
         assert isinstance(df, pl.DataFrame)
         assert df.height == 2
         assert df["id"].to_list() == [1, 2]
-        mock_db_client.fetch_df.assert_called_once_with(
-            "SELECT * FROM my_table WHERE part = 0"
-        )
+        mock_db_client.fetch_df.assert_called_once_with("SELECT * FROM my_table WHERE part = 0")
 
 
 class TestDatabaseSink:
@@ -203,9 +192,7 @@ class TestDatabaseSink:
             def client(self) -> DBClient:
                 return mock_db_client
 
-            def count_units(
-                self, target: str, filter_condition: str | None = None
-            ) -> int:
+            def count_units(self, target: str, filter_condition: str | None = None) -> int:
                 return 100
 
             def stage(

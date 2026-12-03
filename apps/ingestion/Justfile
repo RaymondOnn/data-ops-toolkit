@@ -1,0 +1,140 @@
+set shell := ["bash", "-cu"]
+set fallback := true
+
+ingestion_dir := source_directory()
+root_dir := clean(ingestion_dir + "/../..")
+just := just_executable()
+
+repo_root := root_dir                      # ← new
+import "../../shared.just"       # ← new: brings in sync/ensure-docker/clean-workspace
+
+# Load environment variables from .env if it exists
+import? "../../.env"
+import? ".env"
+
+
+project_name := "toolkit-" + file_name(root_dir)
+docker_compose_file := repo_root + "/infra/environments/local/local.docker-compose.yaml"
+dc := "docker compose -p " + project_name + " -f " + docker_compose_file
+
+# Display all available recipes
+help:
+    @{{just}} --list
+
+# Run all tests using pytest
+test *args:
+    @echo "🧪 Running ingestion test suite..."
+    uv run --project {{root_dir}} pytest {{ingestion_dir}}/tests {{args}}
+
+
+# Tail the orchestrator's JSONL execution stream in the terminal
+watch-stream:
+    tail -f {{root_dir}}/.workspace/state/execution_stream.jsonl | uv run --project {{root_dir}} python -m json.tool
+
+
+
+# --- Docker & Infrastructure ---
+
+# Start the Docker containers in detached mode
+docker-up: ensure-docker
+    {{dc}} up -d --remove-orphans
+
+# Stop and remove the Docker containers
+docker-down:
+    {{dc}} down
+
+# Stop and then start the Docker containers again
+docker-restart:
+    {{dc}} restart
+
+# Rebuild Docker images and restart containers
+docker-rebuild: ensure-docker
+    {{dc}} build --no-cache
+    {{dc}} up -d --force-recreate
+
+# Build only the custom ClickHouse image
+ch-img: ensure-docker
+    {{dc}} build clickhouse
+
+# Stop, remove containers, volumes, and images, and wipe local data
+docker-clean:
+    @echo "🧹 Wiping Docker environment and volumes..."
+    {{dc}} down --volumes --rmi all || true
+    rm -rf {{root_dir}}/.workspace {{root_dir}}/infra/.tmp/floci
+    @echo "✅ Docker environment and local temp data wiped."
+
+# Force a wipe of all local data and restart
+docker-reset: docker-clean docker-up
+
+# View logs for all Docker services
+docker-logs:
+    {{dc}} logs -f
+
+# Wait for ClickHouse HTTP interface to be ready
+wait-for-ch:
+    @echo -n "⏳ Waiting for ClickHouse health check..."
+    @until curl -sf "http://localhost:8123/ping" | grep -q "Ok"; do \
+        printf "."; \
+        sleep 1; \
+    done
+    @echo " ClickHouse is healthy. ✅"
+
+# Enter the ClickHouse SQL client
+ch-sql:
+    {{dc}} exec clickhouse clickhouse-client -u default --password password
+
+# Force-refresh ClickHouse metadata (Tables, Views, UDFs) without wiping data
+ch-init:
+    @echo "🔄 Refreshing ClickHouse metadata..."
+    {{dc}} exec clickhouse bash /docker-entrypoint-initdb.d/init_databases.sh
+
+# Tail the ClickHouse execution log for real-time audit visibility
+ch-logs:
+    {{dc}} exec clickhouse clickhouse-client -u default --password password -q "SELECT * FROM META.EXECUTION_LOG ORDER BY LAST_UPDATED_AT_TS_LC DESC LIMIT 50"
+
+
+# Show Ray cluster status and active resources
+ray-status:
+    uv run --project {{root_dir}} ray status
+
+# Open the Ray Dashboard in the default browser
+ray-dashboard:
+    open http://localhost:8265
+
+# Bootstrap the local environment (Sync deps + Infrastructure)
+bootstrap: sync docker-up wait-for-ch ch-init
+    @echo "✨ Local ingestion environment is ready!"
+
+# --- Execution ---
+
+# Start infrastructure and run the application in one command
+# Usage: just local-run <job_id> <dataset_id> <partition_date> [clean=true]
+# Example: just local-run test_job orders 2026-04-24 clean=true
+local-run job_id dataset_id partition_date="" clean="false":
+    @if [ "{{clean}}" != "false" ]; then {{just}} clean-workspace; fi
+    @{{just}} docker-up
+    @{{just}} wait-for-ch
+    @echo "🚀 Launching ingestion job..."
+    uv run --project {{root_dir}} python -m ingestion run --job-id {{job_id}} --dataset {{dataset_id}} {{partition_date}}
+
+# Shorthand alias
+run job_id dataset_id partition_date="" clean="false":
+    @{{just}} local-run "{{job_id}}" "{{dataset_id}}" "{{partition_date}}" "{{clean}}"
+
+# Start infrastructure and run the Orchestrator in daemon (Always-On) mode
+# Usage: just local-serve [clean=true]
+
+local-serve clean="false":
+    @if [ "{{clean}}" != "false" ]; then {{just}} clean-workspace; fi
+    @{{just}} docker-up
+    @{{just}} wait-for-ch
+    @echo "🤖 Starting Orchestrator..."
+    cd {{repo_root}} && uv run --project {{repo_root}} python -m ingestion start -vv
+    # uv run --active python -m apps.ingestion start -vv
+
+# Shorthand alias
+serve clean="false":
+    @{{just}} local-serve "{{clean}}"
+
+reset-dev: docker-clean clean-workspace bootstrap
+    @echo "♻️  Development environment fully reset."

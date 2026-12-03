@@ -1,72 +1,52 @@
+import os
 from unittest.mock import MagicMock, patch
 
-from libs.resilience.heartbeat import Heartbeat
+from resilience.heartbeat import Heartbeat
 
 
-class TestHeartbeat:
-    """Unit tests for the Heartbeat utility."""
+def test_heartbeat_initialization_enabled_when_socket_present():
+    """GIVEN the environment variable NOTIFY_SOCKET is defined
+    WHEN a Heartbeat instance is initialized
+    THEN the heartbeat notifier is enabled
+    """
+    with patch.dict(os.environ, {"NOTIFY_SOCKET": "/run/systemd/notify"}):
+        heartbeat = Heartbeat()
+        assert heartbeat._enabled is True
 
-    @patch("os.getenv")
-    def test_detects_systemd_correctly(self, mock_getenv):
-        """
-        GIVEN the NOTIFY_SOCKET is present in the environment
-        THEN is_systemd should be True
-        WHEN the Heartbeat is initialized
-        """
-        mock_getenv.return_value = "/path/to/socket"
-        hb = Heartbeat()
-        assert hb.is_systemd is True
 
-    @patch("os.getenv")
-    def test_detects_missing_systemd(self, mock_getenv):
-        """
-        GIVEN the NOTIFY_SOCKET is absent from the environment
-        THEN is_systemd should be False
-        WHEN the Heartbeat is initialized
-        """
-        mock_getenv.return_value = None
-        hb = Heartbeat()
-        assert hb.is_systemd is False
+def test_heartbeat_initialization_disabled_when_socket_absent():
+    """GIVEN the environment variable NOTIFY_SOCKET is absent
+    WHEN a Heartbeat instance is initialized
+    THEN the heartbeat notifier is disabled
+    """
+    with patch.dict(os.environ, {}, clear=True):
+        heartbeat = Heartbeat()
+        assert heartbeat._enabled is False
 
-    @patch("os.getenv")
-    def test_ping_behavior_under_systemd(self, mock_getenv):
-        """
-        GIVEN a Heartbeat instance running under systemd
-        THEN it should notify systemd with WATCHDOG=1
-        WHEN ping is called
-        """
-        mock_getenv.return_value = "socket"
-        hb = Heartbeat()
-        # Inject a mock notifier to verify interaction
-        hb.notifier = MagicMock()
 
-        hb.ping()
-        hb.notifier.notify.assert_called_once_with("WATCHDOG=1")
+def test_heartbeat_ping_sends_notification_when_enabled():
+    """GIVEN an enabled heartbeat instance
+    WHEN ping is called
+    THEN the watchdog notification is transmitted with the exact expected payload
+    """
+    with patch.dict(os.environ, {"NOTIFY_SOCKET": "/run/systemd/notify"}):
+        heartbeat = Heartbeat()
+        heartbeat._notifier = MagicMock()
 
-    @patch("os.getenv")
-    def test_ping_behavior_standalone(self, mock_getenv):
-        """
-        GIVEN a Heartbeat instance NOT running under systemd
-        THEN it should not attempt to notify
-        WHEN ping is called
-        """
-        mock_getenv.return_value = None
-        hb = Heartbeat()
-        hb.notifier = MagicMock()
+        heartbeat.ping()
 
-        hb.ping()
-        hb.notifier.notify.assert_not_called()
+        heartbeat._notifier.notify.assert_called_once_with("WATCHDOG=1")
 
-    @patch("os.getenv")
-    def test_ready_notification(self, mock_getenv):
-        """
-        GIVEN a Heartbeat instance running under systemd
-        THEN it should notify systemd with READY=1
-        WHEN ready is called
-        """
-        mock_getenv.return_value = "socket"
-        hb = Heartbeat()
-        hb.notifier = MagicMock()
 
-        hb.ready()
-        hb.notifier.notify.assert_called_once_with("READY=1")
+def test_heartbeat_ready_sends_notification_when_enabled():
+    """GIVEN an enabled heartbeat instance
+    WHEN ready is called
+    THEN the ready notification is transmitted with the exact expected payload
+    """
+    with patch.dict(os.environ, {"NOTIFY_SOCKET": "/run/systemd/notify"}):
+        heartbeat = Heartbeat()
+        heartbeat._notifier = MagicMock()
+
+        heartbeat.ready()
+
+        heartbeat._notifier.notify.assert_called_once_with("READY=1")

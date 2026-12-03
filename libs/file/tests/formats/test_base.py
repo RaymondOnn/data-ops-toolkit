@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
+from file.formats.base import FormatHandler
 from fsspec import AbstractFileSystem
-from libs.file.formats.base import FormatHandler
 
 
 # Concrete implementation for testing the abstract base class

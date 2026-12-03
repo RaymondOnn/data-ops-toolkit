@@ -1,10 +1,9 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from libs.auth.secret import Secret
-
-from src.services.base import Source
-from src.services.factory import ServiceFactory, ServiceNotFound
+from credentials.secret import Secret
+from ingestion.services.base import Source
+from ingestion.services.factory import ServiceFactory, ServiceNotFound
 
 
 class TestServiceFactory:
@@ -27,9 +26,7 @@ class TestServiceFactory:
 
         @ServiceFactory.register("mock_src")
         class MockSource(Source):
-            def count_units(
-                self, target: str, filter_condition: str | None = None
-            ) -> int:
+            def count_units(self, target: str, filter_condition: str | None = None) -> int:
                 return 0
 
             def parallelize(self, target, num_workers, filter_condition=None):

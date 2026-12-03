@@ -11,17 +11,103 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint-and-format:
-    name: Static Analysis & Build Check
+  # Step 1: Dynamically determine changed workspace members using Git + UV
+  detect-changes:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+      has_changes: ${{ steps.set-matrix.outputs.has_changes }}
     steps:
       - uses: actions/checkout@v4
         with:
-          # Crucial: checkout must use a ref or fetch-depth: 0 to push back easily
-          fetch-depth: 0
+          fetch-depth: 0 # Full history needed to run git diff against target branch
+
+      - name: Initialize Environment
+        uses: ./.github/actions/setup-uv
+        with:
+          python-version-file: "cicd/python.version"
+          uv-version-file: "cicd/uv.version"
+
+      - name: Compute base ref
+        id: base
+        run: |
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            echo "ref=origin/${{ github.base_ref }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event_name }}" == "push" ]; then
+            echo "ref=${{ github.event.before }}" >> $GITHUB_OUTPUT
+          else
+            echo "ref=origin/main" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Compute affected packages
+        id: affected
+        run: |
+          RESULT=$(uv run difftrace --base ${{ steps.base.outputs.ref }} --json)
+          MATRIX=$(echo "$RESULT" | jq -c '{package: .affected}')
+          echo "matrix=$MATRIX" >> $GITHUB_OUTPUT
+          echo "has_affected=$(echo "$RESULT" | jq 'if (.affected | length) > 0 then "true" else "false" end')" >> $GITHUB_OUTPUT
+
+      # - id: set-matrix
+      #   name: Map changed paths to workspace projects
+      #   run: |
+      #     # Compare target branch with current PR HEAD
+      #     CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+
+      #     # Find all pyproject.toml directories across the monorepo
+      #     ALL_PROJECTS=$(find . -mindepth 2 -name "pyproject.toml" -not -path "*/.*" -exec dirname {} \; | sed 's|^\./||')
+
+      #     CHANGED_PROJECTS=()
+
+      #     # If root configuration changed, re-validate all workspace members
+      #     if echo "$CHANGED_FILES" | grep -E "^(uv\.lock|pyproject\.toml|\.github/)"; then
+      #       echo "Root workspace files changed. Testing all packages."
+      #       CHANGED_PROJECTS=($ALL_PROJECTS)
+      #     else
+      #       # Check which projects or shared libs contain modified files
+      #       for proj in $ALL_PROJECTS; do
+      #         if echo "$CHANGED_FILES" | grep -q "^$proj/"; then
+      #           CHANGED_PROJECTS+=("$proj")
+      #         fi
+      #       done
+      #     fi
+
+      #     # Remove duplicates and format as JSON array for matrix execution
+      #     UNIQUE_PROJECTS=$(printf "%s\n" "${CHANGED_PROJECTS[@]}" | sort -u | jq -R . | jq -s -c .)
+
+      #     if [ "$UNIQUE_PROJECTS" == "[]" ]; then
+      #       echo "has_changes=false" >> $GITHUB_OUTPUT
+      #       echo "matrix=[]" >> $GITHUB_OUTPUT
+      #     else
+      #       echo "has_changes=true" >> $GITHUB_OUTPUT
+      #       echo "matrix=$UNIQUE_PROJECTS" >> $GITHUB_OUTPUT
+      #     fi
+
+  test:
+    needs: detect-changes
+    if: needs.detect.outputs.has_affected == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize Environment
+        uses: ./.github/actions/setup-uv
+        with:
+          python-version-file: "cicd/python.version"
+          uv-version-file: "cicd/uv.version"
+
+      - run: uv run --directory ${{ matrix.package }} pytest
+
+  lint-and-format:
+    needs: detect-changes
+    if: needs.detect.outputs.has_affected == 'true'
+    runs-on: ubuntu-latest
+  #   permissions:
+  #     contents: write
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Initialize Environment
         uses: ./.github/actions/setup-uv
@@ -40,6 +126,11 @@ jobs:
       #     sha256sum build1.pex build2.pex
       #     diff build1.pex build2.pex
 
+      - name: Lint and Format Check Entire Monorepo (Ruff)
+        run: |
+          ruff check .
+          ruff format --check .
+
       - name: Run pip-audit
         run: |
           uv run pip-audit \
@@ -49,15 +140,14 @@ jobs:
             --ignore-vuln CVE-2026-27482
         continue-on-error: true
 
+      - name: Type Check (Pyright)
+        run: |
+          uv run pyright
+        continue-on-error: true
+
       - name: Check pip-audit status
         if: always() && steps.pip_audit.outcome == 'failure'
         run: echo "::warning title=pip-audit Failed::Vulnerabilities were found in your dependencies."
-
-      - name: Run Type Check)
-        # ty reads the [tool.pyright] section in pyproject.toml automatically.
-        # Do not pass "." as an argument.
-        run: uv run pyrefly check
-        continue-on-error: true
 
       # 4. Inject a yellow warning if type check failed
       - name: Check Type Check status

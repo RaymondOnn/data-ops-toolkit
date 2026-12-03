@@ -7,13 +7,24 @@ dependencies = [
     "uv",
     "ruff",
     "pyright",
-    "pyrefly",
-    "pre-commit",
     "pip-audit",
+    "import-linter[ui]",
     "pytest>=9.0.3",
+    "pre-commit",
     "rust-just",
     "cryptography>=46.0.7",
-    "ingestion",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.6",
+    "pytest>=8.0",
+    "import-linter>=2.0",
+    "pyright",
+    "pytest-cov",
+]
+ci = [
+    "difftrace>=1.0.6", # or "bough", but difftrace has stronger transitive dependency analysis capabilities
 ]
 
 # ****** UV (Universal Versioning) *****
@@ -29,12 +40,12 @@ ingestion = { workspace = true }
 utils = { workspace = true }
 file = { workspace = true }
 database = { workspace = true }
-auth = { workspace = true }
+credentials = { workspace = true }
 clients = { workspace = true }
 resilience = { workspace = true }
 cloud = { workspace = true }
 storage = { workspace = true }
-queue = { workspace = true }
+queues = { workspace = true }
 network = { workspace = true }
 alerts = { workspace = true }
 metaclasses = { workspace = true }
@@ -42,69 +53,53 @@ metaclasses = { workspace = true }
 [tool.uv.workspace]
 # Define the workspace members
 members = ["apps/*", "libs/*"]
-exclude = ["**/__pycache__", "**/.pytest_cache", "**/node_modules"]
+exclude = ["**/__pycache__", "**/.pytest_cache", "libs/legacy-*"]
 
-
-# ***** PYREFLY *****
-
-[tool.pyrefly]
-# Exclude test directories and files ending in _test.py / test_*.py
-project-includes = [
-    "apps",
-    "libs",
-]
-project-excludes = [
-    "**/tests/**",
-    "**/test_*.py",
-    "**/*_test.py",
-    "**/.venv/**",
-]
-search-path = [
-    "apps/ingestion",
-    "libs",
-]
-python-version = "3.11.0"
-infer-with-first-use = false
-
-[tool.pyrefly.errors]
-missing-import = "error"
-untyped-import = "ignore"
-
-[[tool.pyrefly.sub-config]]
-matches = "apps/ingestion/src"
-
-[[tool.pyrefly.sub-config]]
-matches = "libs"
 
 # ***** PYRIGHT (Ty) *****
 
 [tool.pyright] # Using Ty (Pyright)
 include = ["apps", "libs"]
-# Ensure Ty looks into your workspace packages
-extraPaths = [
-    "apps/ingestion",
-    "libs/file",
-    "libs",
-    "."
+exclude = [
+    "**/__pycache__",
+    "**/.venv",
+    "**/tests", # Optional: if you don't want to type check tests
 ]
-typeCheckingMode = "basic" # Suggest starting with basic to clear the noise
+# Specify the uv workspace virtual environment
+venvPath = "."
+venv = ".venv"
+# extraPaths = [
+#     "libs/alerts/src",
+#     "libs/api/src",
+#     "libs/clients/src",
+#     "libs/cloud/src",
+#     "libs/database/src",
+#     "libs/file/src",
+#     # "libs/metaclasses/src",
+#     "libs/network/src",
+#     "libs/queues/src",
+#     "libs/resilience/src",
+#     "libs/credentials/src",
+#     "libs/utils/src",
+#     "libs/storage/src",
+#     # add other libs' src directories
+#     "apps/ingestion/src",
+# ]
+
+pythonVersion = "3.11"
+typeCheckingMode = "basic" # Keep your original basic mode
+
 reportMissingImports = true
 reportUnnecessaryTypeIgnoreComment = true
 reportUnusedImport = "error"
 reportUnusedVariable = "warning"
 reportMissingTypeStubs = false
-pythonVersion = "3.11"
 
-# This ensures Ty knows where the root of your code is
-executionEnvironments = [
-  { root = "apps/ingestion" }, # Maps 'src.core' -> 'apps/ingestion/src/core'
-  { root = "libs" }           # Maps 'file.client' -> 'libs/file/client'
-]
 
 # ***** RUFF *****
 
 [tool.ruff]
-line-length = 88
+line-length = 100
 indent-width = 4
 output-format = "grouped"
 respect-gitignore = true
@@ -113,7 +108,7 @@ extend-exclude = [
     "doc/",
 ]
 show-fixes = true
-src = ["apps/ingestion", "libs"]
+src = ["."]
 
 [tool.ruff.format]
 indent-style = "space"
@@ -184,7 +179,7 @@ convention = "google"
 
 [tool.pytest.ini_options]
 minversion = "7.0"                              # Minimum pytest version
-pythonpath = ["apps/ingestion", "libs"]     # Add current directory to Python path
+pythonpath = ["."]     # Add current directory to Python path
 addoptions = [
     "-ra",                                      # Show summary of all tests
     "-q",                                       # Quiet mode
@@ -199,14 +194,81 @@ filterwarnings = [
 ]
 
 
-# ***** MYPY *****
 
-[tool.mypy]
-mypy_path = ["apps/ingestion", "libs"]
-python_version = "3.11"
-ignore_missing_imports = false
-follow_imports = "normal"
-exclude = [
-    "tests/",
-    "\\.venv/",
+# ***** IMPORT-LINTER *****
+# Enforces the "Depend Inward" rule:
+#   apps/* can import libs/*
+#   libs/* cannot import apps/*
+#   apps/* cannot import other apps/*
+
+
+
+
+[tool.importlinter]
+root_packages = [
+    "ingestion",
+    "alerts", "api", "credentials", "clients", "cloud", "database",
+    "file", "metaclasses", "queues", "resilience", # "network",
+    "storage", "utils",
+]
+exclude_type_checking_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Apps on top, libs below"
+type = "layers"
+layers = [
+    "ingestion",
+    "alerts | api | credentials | queues | storage",  # network
+    "file",
+    "database",
+    "metaclasses | resilience | clients | cloud",
+    "utils"
+]
+
+# ---------------------------------------------------------------------------
+# Contract 1: Apps must not import each other (sibling independence)
+# ---------------------------------------------------------------------------
+[[tool.importlinter.contracts]]
+name = "Apps are independent from each other"
+type = "independence"
+modules = [
+    "ingestion",
+    # "rag",
+    # "silt",
+    # "transform",
+]
+
+# ---------------------------------------------------------------------------
+# Contract 3: No cyclic dependencies between libs
+# ---------------------------------------------------------------------------
+[[tool.importlinter.contracts]]
+name = "No cycles between libs"
+type = "acyclic_siblings"
+ancestors = [
+    "alerts",
+    "api",
+    "credentials",
+    "clients",
+    "cloud",
+    "database",
+    "file",
+    "metaclasses",
+    # "network",
+    "queues",
+    "resilience",
+    "storage",
+    "utils",
+]
+depth = 1
+
+# ---------------------------------------------------------------------------
+# Contract 4: Specific independence guarantees for core libs
+# ---------------------------------------------------------------------------
+[[tool.importlinter.contracts]]
+name = "Core utility libs are independent"
+type = "independence"
+modules = [
+    "utils",
+    "metaclasses",
+    "resilience",
 ]

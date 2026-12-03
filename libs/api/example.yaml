@@ -1,0 +1,195 @@
+# api_config.yaml
+#
+# Structure:
+#   base_url      — prefix applied to every endpoint path
+#   auth          — one strategy per client (see auth.py)
+#   headers       — merged into every request (endpoint headers override)
+#   retry         — RetryConfig defaults
+#   client        — ClientConfig (timeouts, proxies, TLS)
+#   endpoints     — named specs consumed by APIConnector.paginate/to_df/extract
+
+base_url: "https://api.acme.com/v2"
+
+auth:
+  type: oauth2
+  token_url: "https://auth.acme.com/oauth/token"
+  client_id_env: "ACME_CLIENT_ID"
+  client_secret_env: "ACME_CLIENT_SECRET"
+  scopes: ["read:users", "read:orders"]
+
+headers:
+  Accept: "application/json"
+  X-Client-Version: "1.0"
+
+retry:
+  max_retries: 5
+  backoff_factor: 0.5
+  status_forcelist: [429, 500, 502, 503, 504]
+  raise_on_status: true
+
+client:
+  timeout: [5.0, 30.0]
+  verify: true
+  # proxies:
+  #   https: "http://proxy.internal:8080"
+
+endpoints:
+
+  # ---------------------------------------------------------------------------
+  # 1. Simple JSON list, token-cursor paginated
+  # ---------------------------------------------------------------------------
+  users:
+    path: "/users"
+    params:
+      status: "active"
+    paginator:
+      type: cursor
+      kwargs:
+        cursor_path: "next_cursor"
+        param_name: "cursor"
+    extractor:
+      type: json
+    parser:
+      type: json
+      kwargs:
+        selector: "data"          # JMESPath: users live under .data
+
+  # ---------------------------------------------------------------------------
+  # 2. OData endpoint — nextLink carries the URL
+  # ---------------------------------------------------------------------------
+  orders:
+    path: "/odata/Orders"
+    params:
+      $select: "id,total,created_at"
+      $top: 500
+    paginator:
+      type: odata
+      kwargs:
+        next_link_path: '"@odata.nextLink"'
+    extractor:
+      type: json
+    parser:
+      type: json
+      # no selector → parser is JMESPath-agnostic; you can also use
+      # `parser: { type: json, kwargs: { selector: "value" } }` for OData
+
+  # ---------------------------------------------------------------------------
+  # 3. Page-number paginated, total_pages in the response
+  # ---------------------------------------------------------------------------
+  invoices:
+    path: "/invoices"
+    method: GET
+    params:
+      sort: "-created_at"
+    paginator:
+      type: page_number
+      kwargs:
+        page_param: "page"
+        total_pages_path: "meta.total_pages"
+        data_path: "data"
+    extractor:
+      type: json
+    parser:
+      type: json
+      kwargs:
+        selector: "data"
+
+  # ---------------------------------------------------------------------------
+  # 4. Offset/limit paginated
+  # ---------------------------------------------------------------------------
+  audit_logs:
+    path: "/audit/logs"
+    params:
+      since: "{since}"            # interpolated from runtime_vars
+    paginator:
+      type: offset
+      kwargs:
+        limit: 1000
+        offset_param: "offset"
+        limit_param: "limit"
+        data_path: "results"
+    extractor:
+      type: json
+    parser:
+      type: json
+      kwargs:
+        selector: "results"
+
+  # ---------------------------------------------------------------------------
+  # 5. Auto-inferred pagination + auto-inferred records path
+  #    Use for exploratory endpoints; pin explicit strategies once stabilised.
+  # ---------------------------------------------------------------------------
+  events:
+    path: "/events"
+    paginator:
+      type: auto
+    extractor:
+      type: json
+    parser:
+      type: json
+      # no selector → `infer_records_path` picks the largest list in the body
+
+  # ---------------------------------------------------------------------------
+  # 6. Parquet file download, one-shot (paginator omitted)
+  # ---------------------------------------------------------------------------
+  fact_sales_daily:
+    path: "/exports/fact_sales_daily.parquet"
+    extractor:
+      type: bytes
+    parser:
+      type: tabular
+
+  # ---------------------------------------------------------------------------
+  # 7. Zipped CSV export, extracted and parsed to DataFrame
+  # ---------------------------------------------------------------------------
+  fact_shipments_archive:
+    path: "/exports/shipments_2024.zip"
+    extractor:
+      type: bytes
+    parser:
+      type: tabular
+      kwargs:
+        download_path: "/tmp/acme/shipments.zip"
+        target_file_in_archive: "shipments.csv"
+
+  # ---------------------------------------------------------------------------
+  # 8. Large binary download — streamed to disk, no DataFrame
+  # ---------------------------------------------------------------------------
+  monthly_report_pdf:
+    path: "/reports/latest.pdf"
+    extractor:
+      type: stream
+      kwargs:
+        output_path: "/tmp/acme/report.pdf"
+    parser:
+      type: passthrough           # yields a one-row status DataFrame
+
+  # ---------------------------------------------------------------------------
+  # 9. Custom Python strategies for non-standard APIs
+  # ---------------------------------------------------------------------------
+  legacy_crm:
+    path: "/legacy/crm/contacts"
+    paginator:
+      type: custom_python
+      class_path: "app.paginate.legacy_crm.LegacyCrmCursor"
+      kwargs:
+        max_pages: 500
+    extractor:
+      type: json
+    parser:
+      type: custom_python
+      class_path: "app.parse.legacy_crm.LegacyCrmParser"
+      kwargs:
+        flatten_nested: true
+
+  # ---------------------------------------------------------------------------
+  # 10. Path-parameterised endpoint — callers supply runtime_vars
+  # ---------------------------------------------------------------------------
+  customer_detail:
+    path: "/customers/{customer_id}"
+    params:
+      include: "orders,addresses"
+    extractor:
+      type: json
+    parser:
+      type: json

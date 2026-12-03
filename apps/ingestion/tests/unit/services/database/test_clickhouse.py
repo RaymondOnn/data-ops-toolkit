@@ -2,10 +2,9 @@ from unittest.mock import MagicMock, PropertyMock, patch
 
 import polars as pl
 import pytest
-from libs.auth.secret import Secret
-from libs.database.clients.clickhouse import ClickhouseClient
-
-from src.services.database.clickhouse import ClickHouseService
+from credentials.secret import Secret
+from database.clients.clickhouse import ClickhouseClient
+from ingestion.services.database.clickhouse import ClickHouseService
 
 
 class TestClickHouseService:
@@ -34,9 +33,7 @@ class TestClickHouseService:
             password="test_password",
         )
         # Patch the cached_property 'client' to return our mock
-        with patch.object(
-            ClickHouseService, "client", new_callable=PropertyMock
-        ) as mock_prop:
+        with patch.object(ClickHouseService, "client", new_callable=PropertyMock) as mock_prop:
             mock_prop.return_value = mock_clickhouse_client
             yield service
 
@@ -96,9 +93,7 @@ class TestClickHouseService:
             mock_grc.assert_called_once_with("my_table", "col > 10")
 
     @patch("apps.ingestion.src.services.database.clickhouse.current_timestamp")
-    def test_stage_success(
-        self, mock_get_ts, ch_service, mock_clickhouse_client, tmp_path
-    ):
+    def test_stage_success(self, mock_get_ts, ch_service, mock_clickhouse_client, tmp_path):
         """
         GIVEN a source directory with files, a target table, and expected count
         THEN it should create a staging table, copy files, and return staging info
@@ -268,9 +263,7 @@ class TestClickHouseService:
         WHEN drop is called
         """
         ch_service.delete("old_table")
-        mock_clickhouse_client.sql.assert_called_once_with(
-            "DROP TABLE IF EXISTS old_table"
-        )
+        mock_clickhouse_client.sql.assert_called_once_with("DROP TABLE IF EXISTS old_table")
 
     def test_count_units_with_filter(self, ch_service, mock_clickhouse_client):
         """

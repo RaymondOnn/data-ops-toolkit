@@ -32,7 +32,7 @@ datasets:
 
     steps:
       - id: extract_orders_data
-        stage: extract
+        activity: extract
         object: "s3://bucket/path/orders_{{partition_date}}.csv"
 
         # ---- FILE ----
@@ -82,7 +82,7 @@ datasets:
 
         file_pattern: "s3://bucket/path/orders_{{partition_date}}.csv"
       - id: normalize
-        stage: transform
+        activity: transform
         steps:
           # Sub-step 1: SQL transform referencing Extract Step 1
           - id: clean_orders
@@ -121,7 +121,7 @@ datasets:
                 select: ["*"]
 
       - id: stage_orders_data
-        stage: load
+        activity: load
         object: "TEST.ORDERS" # file: "s3://bucket/processed/orders/"
         source:
 
@@ -133,7 +133,7 @@ datasets:
         column_types:
 
       - id: promote_to_prod
-        stage: publish
+        activity: publish
         staging_location: "{steps.stage_orders_data.working_table}"
         target: "{dataset.target}"
         promote_to_target: true

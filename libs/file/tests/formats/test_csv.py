@@ -3,8 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
+from file.formats.csv import CSVHandler
 from fsspec import AbstractFileSystem
-from libs.file.formats.csv import CSVHandler
 
 
 class TestCSVHandler:
@@ -98,9 +98,7 @@ class TestCSVHandler:
 
     @patch("polars.scan_csv")
     @patch("libs.file.formats.csv.CSVHandler.discover")
-    def test_to_df_scan_csv_large_file(
-        self, mock_discover, mock_scan_csv, handler, mock_fs
-    ):
+    def test_to_df_scan_csv_large_file(self, mock_discover, mock_scan_csv, handler, mock_fs):
         """
         GIVEN a large CSV file (over 2GB)
         THEN to_df should use pl.scan_csv for performance

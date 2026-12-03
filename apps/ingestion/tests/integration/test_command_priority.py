@@ -15,9 +15,7 @@ def test_command_priority_sorting(runtime, tmp_path):
 
     # 1. Setup: Create a low-priority ADHOC_RUN (Priority 3)
     adhoc_file = sig_path / "ADHOC_RUN_test.cmd"
-    adhoc_file.write_bytes(
-        msgspec.json.encode({"job_id": "test", "partition_date": "2024-01-01"})
-    )
+    adhoc_file.write_bytes(msgspec.json.encode({"job_id": "test", "partition_date": "2024-01-01"}))
 
     # Small sleep to ensure file mtime is different if needed
     time.sleep(0.01)

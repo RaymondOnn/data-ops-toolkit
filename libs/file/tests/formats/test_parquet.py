@@ -3,8 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
+from file.formats.parquet import ParquetHandler
 from fsspec import AbstractFileSystem
-from libs.file.formats.parquet import ParquetHandler
 
 
 class TestParquetHandler:
@@ -66,9 +66,7 @@ class TestParquetHandler:
         mock_data = b"parquet-magic-bytes"
         mock_fs.open.return_value.__enter__.return_value = io.BytesIO(mock_data)
 
-        with patch.object(
-            handler, "discover", return_value={"s3://bucket/test.parquet"}
-        ):
+        with patch.object(handler, "discover", return_value={"s3://bucket/test.parquet"}):
             buffer = handler.read("s3://bucket/test.parquet")
             assert buffer.getvalue() == mock_data
 

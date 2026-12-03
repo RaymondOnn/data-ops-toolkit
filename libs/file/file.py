@@ -11,7 +11,7 @@
 # import polars as pl
 # from charset_normalizer import from_bytes
 
-# from libs.clients.base import BaseIOClient
+# from clients.base import BaseIOClient
 
 # LOG = logging.getLogger(__name__)
 

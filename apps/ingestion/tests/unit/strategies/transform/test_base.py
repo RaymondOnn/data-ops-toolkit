@@ -2,8 +2,7 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import polars as pl
-
-from src.core.strategies.transform.base import (
+from ingestion.core.strategies.transform.base import (
     TransformContext,
     Transformer,
 )

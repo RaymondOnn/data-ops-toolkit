@@ -1,0 +1,12 @@
+services:
+  act-oidc-provider:
+    image: ghcr.io/nektos/act-oidc-provider:latest
+    ports:
+      - "8081:8080"
+    networks:
+      - local_floci_ntw
+
+networks:
+  local_floci_ntw:
+    external: true
+    name: local_floci_ntw   # the network name Docker Compose creates

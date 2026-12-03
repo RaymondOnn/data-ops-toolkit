@@ -1,4 +1,4 @@
-from src.core.models.task import TaskSignal
+from ingestion.core.models.task import TaskSignal
 
 
 def test_signal_detection_and_coalescing(runtime, tmp_path):

@@ -2,15 +2,14 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
-
-from src.core.models.stages.transform import TransformStage
-from src.core.stages.types import Stage
-from src.utils.exceptions import RollbackRequired
+from ingestion.core.activities.transform.activity import TransformActivity
+from ingestion.core.activities.types import ActivityType
+from ingestion.utils.exceptions import RollbackRequired
 
 
 @pytest.fixture
 def transform_stage():
-    return TransformStage(Stage.TRANSFORM)
+    return TransformActivity(ActivityType.TRANSFORM)
 
 
 @pytest.fixture
@@ -30,9 +29,7 @@ def mock_transform_task(mock_task):
     return mock_task
 
 
-def test_transform_pre_flight_missing_extract_metadata(
-    transform_stage, mock_transform_task
-):
+def test_transform_pre_flight_missing_extract_metadata(transform_stage, mock_transform_task):
     """
     GIVEN a task where the extract payload is missing from the manifest
     WHEN pre_flight is called
@@ -42,7 +39,7 @@ def test_transform_pre_flight_missing_extract_metadata(
 
     with pytest.raises(RollbackRequired) as exc:
         transform_stage.pre_flight(mock_transform_task)
-    assert exc.value.target_stage == Stage.EXTRACT.value
+    assert exc.value.target_stage == ActivityType.EXTRACT.value
 
 
 def test_transform_pre_flight_missing_data_marker(transform_stage, mock_transform_task):
@@ -62,7 +59,7 @@ def test_transform_pre_flight_empty_extract_dir(transform_stage, mock_transform_
     WHEN pre_flight is called
     THEN it should raise a RollbackRequired
     """
-    extract_dir = mock_transform_task.workspace.path / Stage.EXTRACT.value
+    extract_dir = mock_transform_task.workspace.path / ActivityType.EXTRACT.value
     extract_dir.mkdir(parents=True)
 
     with pytest.raises(RollbackRequired, match="Physical artifacts missing or empty"):
@@ -76,7 +73,7 @@ def test_transform_execute_success(transform_stage, mock_transform_task):
     THEN it should read data via Ray, apply transformations, and checkpoint the manifest
     """
     # 1. Setup physical environment
-    extract_dir = mock_transform_task.workspace.path / Stage.EXTRACT.value
+    extract_dir = mock_transform_task.workspace.path / ActivityType.EXTRACT.value
     extract_dir.mkdir(parents=True)
     (extract_dir / "part_000.parquet").write_text("data")
 
@@ -90,17 +87,15 @@ def test_transform_execute_success(transform_stage, mock_transform_task):
     with (
         patch("ray.data.read_parquet", return_value=mock_ds),
         patch("polars.scan_parquet") as mock_scan,
-        patch(
-            "polars.read_parquet_schema", return_value={"id": "Int64", "val": "String"}
-        ),
-        patch.object(transform_stage, "_transit", return_value=Stage.WRITE.value),
+        patch("polars.read_parquet_schema", return_value={"id": "Int64", "val": "String"}),
+        patch.object(transform_stage, "_transit", return_value=ActivityType.WRITE.value),
     ):
         mock_scan.return_value.select.return_value.collect.return_value = mock_stats
 
         result = transform_stage.execute(mock_transform_task)
 
         # Assertions
-        assert result == Stage.WRITE.value
+        assert result == ActivityType.WRITE.value
         mock_transform_task.checkpoint.assert_called_once()
 
         # Verify payload contains row counts and logic version
@@ -122,7 +117,7 @@ def test_transform_execute_skip_no_data(transform_stage, mock_transform_task):
     with patch("ray.data.read_parquet") as mock_ray:
         result = transform_stage.execute(mock_transform_task)
 
-        assert result == str(Stage.WRITE.value)
+        assert result == str(ActivityType.WRITE.value)
         mock_ray.assert_not_called()
 
         # Verify payload indicates zero rows
@@ -139,7 +134,7 @@ def test_transform_execute_invalid_type(transform_stage, mock_transform_task):
     mock_transform_task.context.transform.transform_type = ""
 
     # Ensure data exists so it doesn't skip
-    extract_dir = mock_transform_task.workspace.path / Stage.EXTRACT.value
+    extract_dir = mock_transform_task.workspace.path / ActivityType.EXTRACT.value
     extract_dir.mkdir(parents=True)
     (extract_dir / "part_000.parquet").write_text("data")
 

@@ -1,6 +1,5 @@
 import pytest
-
-from src.core.strategies.transform.factory import TransformFactory
+from ingestion.core.strategies.transform.factory import TransformFactory
 
 
 def test_factory_get_transformer_success():
@@ -46,12 +45,8 @@ def test_factory_consistency():
     WHEN get_transformer is called
     THEN it should return a fresh instance of the same implementation class
     """
-    t1 = TransformFactory.get_transformer(
-        "base_transformer", dataset_id="d", job_id="j"
-    )
-    t2 = TransformFactory.get_transformer(
-        "base_transformer", dataset_id="d", job_id="j"
-    )
+    t1 = TransformFactory.get_transformer("base_transformer", dataset_id="d", job_id="j")
+    t2 = TransformFactory.get_transformer("base_transformer", dataset_id="d", job_id="j")
 
     assert type(t1) is type(t2)
     assert t1 is not t2  # Strategies are usually fresh instances per request

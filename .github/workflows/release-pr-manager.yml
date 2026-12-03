@@ -1,0 +1,159 @@
+# Name: Release PR Manager
+#
+# Purpose:
+#   Keep the Deployment PR alive.
+#   Keep its dashboard up to date.
+#   Suggest deploy labels for apps with pending changes.
+#
+# Triggers:
+#   push:main      → ensure PR exists; update dashboard; suggest labels
+#   workflow_dispatch → same
+#   pull_request   → update dashboard; suggest labels
+#                    (only for PRs from "main")
+#
+# Note: labels are a SUGGESTION, not an authorization.
+#   The deployer reviews the dashboard, adjusts labels, and runs the deploy.
+#   The deploy workflow reads the labels; the human presses the button.
+
+name: Release PR Manager
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, labeled, unlabeled]
+    branches: [release/production]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  update_manifesto:
+    # Skip PR events not from "main".
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Ensure PR and Update Dashboard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # (1) Resolve the Deployment PR number.
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            PR_NUMBER="${{ github.event.pull_request.number }}"
+          else
+            PR_NUMBER=$(gh pr list --base release/production --head main \
+                         --state open --json number --jq '.[0].number')
+            if [ -z "$PR_NUMBER" ] || [ "$PR_NUMBER" = "null" ]; then
+              echo "🚀 Creating Deployment PR..."
+              gh pr create \
+                --base release/production --head main \
+                --title "🚂 Production Deployment Train Queue" \
+                --body  "### 🚂 Live Deployment Train Manifesto\n\n*Initializing…*"
+              PR_NUMBER=$(gh pr list --base release/production --head main \
+                           --state open --json number --jq '.[0].number')
+            fi
+          fi
+          echo "Deployment PR: #$PR_NUMBER"
+
+          # (2) Fetch tags (PROD tags move; force is needed to overwrite locally).
+          git fetch origin --tags --force --quiet || true
+
+          # (3) Suggest labels — only on the events that indicate new work.
+          #     Do NOT auto-label on labeled/unlabeled events; that would
+          #     re-add a label a human just removed.
+          EVENT_ACTION="${{ github.event.action }}"
+          SHOULD_LABEL=false
+          if [ "${{ github.event_name }}" = "push" ]; then
+            SHOULD_LABEL=true
+          elif [ "$EVENT_ACTION" = "opened" ] || [ "$EVENT_ACTION" = "synchronize" ]; then
+            SHOULD_LABEL=true
+          fi
+
+          if $SHOULD_LABEL; then
+            for app_dir in apps/*/; do
+              [ -d "$app_dir" ] || continue
+              APP=$(basename "$app_dir")
+              TAG="refs/tags/deploy/production/$APP"
+              LAST_SHA=$(git rev-parse --quiet --verify "$TAG" 2>/dev/null || echo "")
+
+              PENDING=0
+              if [ -z "$LAST_SHA" ]; then
+                PENDING=1   # never deployed
+              else
+                N=$(git rev-list --count "${LAST_SHA}..origin/main" -- "apps/$APP" 2>/dev/null || echo 0)
+                [ "$N" -gt 0 ] && PENDING=1
+              fi
+
+              if [ "$PENDING" -eq 1 ]; then
+                gh pr edit "$PR_NUMBER" --add-label "deploy:$APP" 2>/dev/null || true
+              fi
+            done
+          fi
+
+          # (4) Read labels after the suggestion step.
+          ACTIVE_LABELS=$(gh pr view "$PR_NUMBER" --json labels \
+                            --jq '.labels[].name' 2>/dev/null || true)
+
+          # (5) Build the dashboard.
+          DASHBOARD="### 🚂 Live Deployment Train Manifesto\n\n"
+          DASHBOARD="$DASHBOARD| App | PROD state | Plan |\n"
+          DASHBOARD="$DASHBOARD| :--- | :--- | :--- |\n"
+
+          for app_dir in apps/*/; do
+            [ -d "$app_dir" ] || continue
+            APP=$(basename "$app_dir")
+            TAG="refs/tags/deploy/production/$APP"
+            LAST_SHA=$(git rev-parse --quiet --verify "$TAG" 2>/dev/null || echo "")
+
+            if [ -z "$LAST_SHA" ]; then
+              STATE="🆕 never deployed"
+            elif ! git cat-file -e "$LAST_SHA" 2>/dev/null; then
+              STATE="⚠️ tag unreachable"
+            else
+              N=$(git rev-list --count "${LAST_SHA}..origin/main" -- "apps/$APP" 2>/dev/null || echo 0)
+              if [ "$N" -eq 0 ]; then
+                STATE="✅ up to date"
+              else
+                STATE="⚠️ $N commits behind"
+              fi
+            fi
+
+            if echo "$ACTIVE_LABELS" | grep -q -x "deploy:$APP"; then
+              PLAN="🚀 deploy"
+            else
+              PLAN="🛑 skip"
+            fi
+
+            DASHBOARD="$DASHBOARD| \`apps/$APP\` | $STATE | $PLAN |\n"
+          done
+
+          DASHBOARD="$DASHBOARD\n---\n"
+          DASHBOARD="$DASHBOARD\n**How to deploy:** Actions → Deployment Train → Run workflow → environment=production, apps=auto.\n"
+          DASHBOARD="$DASHBOARD\nLabels are a suggestion. Remove a label to drop an app from this deployment.\n"
+
+          echo "BODY<<EOF" >> "$GITHUB_ENV"
+          printf '%b' "$DASHBOARD" >> "$GITHUB_ENV"
+          echo "EOF" >> "$GITHUB_ENV"
+
+      - name: Write PR Body
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR_NUMBER=$(gh pr list --base release/production --head main \
+                       --state open --json number --jq '.[0].number')
+          if [ -z "$PR_NUMBER" ] || [ "$PR_NUMBER" = "null" ]; then
+            echo "ℹ️ No Deployment PR to update."
+            exit 0
+          fi
+          gh pr edit "$PR_NUMBER" --body "$BODY"

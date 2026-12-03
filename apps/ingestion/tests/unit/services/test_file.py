@@ -2,9 +2,8 @@ from unittest.mock import MagicMock, patch
 
 import polars as pl
 import pytest
-from libs.file import FileSkill
-
-from src.services.file import (
+from file import FileSkill
+from ingestion.services.file import (
     FileSink,
     FileSource,
     StorageServiceService,

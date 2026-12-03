@@ -1,4 +1,4 @@
-from src.core.models.task.status import ExecutionStatus
+from ingestion.core.models.task.status import ExecutionStatus
 
 
 def test_status_terminal_properties():

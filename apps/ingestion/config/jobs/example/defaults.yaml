@@ -64,10 +64,10 @@ default:
       type: default
       options: {}
 
-    archive:
-      retention_days: 2555  # 7-year default
-      enable_archival: true
-      archive_type: "standard_archive"
+    # archive:
+    #   retention_days: 2555  # 7-year default
+    #   enable_archival: true
+    #   archive_type: "standard_archive"
 
 
 local:

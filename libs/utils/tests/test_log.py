@@ -1,13 +1,13 @@
 from unittest.mock import MagicMock
 
-from libs.utils.log import (
+from loguru import logger
+from utils.log import (
     _MASK_STRINGS,
     create_console_formatter,
     is_masked,
     mask_secrets,
     setup_logging,
 )
-from loguru import logger
 
 
 class TestLoggingUtils:
@@ -35,8 +35,8 @@ class TestLoggingUtils:
         THEN all items should be registered in the global set
         WHEN mask_secrets is called with a list
         """
-        secrets = ["pass1", "token2"]
-        mask_secrets(secrets)
+        credentials = ["pass1", "token2"]
+        mask_secrets(credentials)
 
         assert is_masked("pass1") is True
         assert is_masked("token2") is True
@@ -53,7 +53,7 @@ class TestLoggingUtils:
         def sink_handler(message):
             print(message, end="")
 
-        from libs.utils.log import _mask_sensitive_data
+        from utils.log import _mask_sensitive_data
 
         # Loguru's .add() does not accept a 'patcher' argument.
         # We use .patch() to create a logger instance that applies the redaction.

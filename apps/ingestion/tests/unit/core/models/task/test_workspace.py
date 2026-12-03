@@ -1,9 +1,8 @@
 from pathlib import Path
 
 import pytest
-
-from src.core.models.task.status import ExecutionStatus
-from src.core.models.task.workspace import TaskWorkspace
+from ingestion.core.models.task.status import ExecutionStatus
+from ingestion.core.models.task.workspace import TaskWorkspace
 
 
 @pytest.fixture
@@ -25,10 +24,7 @@ def test_workspace_paths(workspace, exec_ctx):
     THEN they should follow the colon-delimited and hierarchical patterns
     """
     expected_run = (
-        exec_ctx.workspace_dir
-        / "ACTIVE"
-        / "unit_job:unit_ds:2024-01-01"
-        / "run_test_001"
+        exec_ctx.workspace_dir / "ACTIVE" / "unit_job:unit_ds:2024-01-01" / "run_test_001"
     )
     assert workspace.run_path == expected_run
     assert workspace.manifest_path == expected_run / "manifest.json"
@@ -43,12 +39,7 @@ def test_get_data_path_formula(workspace, exec_ctx):
     """
     path = workspace.get_data_path("extract")
     expected = (
-        exec_ctx.data_path
-        / "unit_job"
-        / "unit_ds"
-        / "2024-01-01"
-        / "run_test_001"
-        / "extract"
+        exec_ctx.data_path / "unit_job" / "unit_ds" / "2024-01-01" / "run_test_001" / "extract"
     )
     assert path == expected
 
@@ -108,8 +99,7 @@ def test_relocate_workspace(workspace, exec_ctx):
 
     assert workspace.category == "FAILED"
     assert (
-        Path(new_path_str)
-        == exec_ctx.failed_path / "unit_job:unit_ds:2024-01-01" / "run_test_001"
+        Path(new_path_str) == exec_ctx.failed_path / "unit_job:unit_ds:2024-01-01" / "run_test_001"
     )
     assert not old_path.exists()
     assert Path(new_path_str).exists()

@@ -1,11 +1,11 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+from ingestion.core.activities.contracts.activity import Activity
+from ingestion.core.activities.types import ActivityType
 
-from src.core.stages.contracts.stage import ExecutionStage, Stage
 
-
-class MockStage(ExecutionStage):
+class MockStage(Activity):
     def execute(self, task):
         return "FINISH"
 
@@ -19,30 +19,26 @@ def task_mock():
 
 def test_pre_flight_disk_check_pass(task_mock):
     """
-    GIVEN an ExecutionStage and a task
+    GIVEN an Activity and a task
     WHEN pre_flight is called and disk usage is below threshold (e.g. 50%)
     THEN it should complete without raising an error
     """
-    stage = MockStage(Stage.START)
+    stage = MockStage(ActivityType.START)
 
-    with patch(
-        "apps.ingestion.src.core.models.stages.base.get_disk_usage"
-    ) as mock_usage:
+    with patch("apps.ingestion.src.core.models.stages.base.get_disk_usage") as mock_usage:
         mock_usage.return_value.percent = 50.0
         stage.pre_flight(task_mock)  # Should not raise
 
 
 def test_pre_flight_disk_check_fail(task_mock):
     """
-    GIVEN an ExecutionStage and a task
+    GIVEN an Activity and a task
     WHEN pre_flight is called and disk usage exceeds DISK_THRESHOLD_HALT (90%)
     THEN it should raise an OSError to prevent filesystem corruption
     """
-    stage = MockStage(Stage.START)
+    stage = MockStage(ActivityType.START)
 
-    with patch(
-        "apps.ingestion.src.core.models.stages.base.get_disk_usage"
-    ) as mock_usage:
+    with patch("apps.ingestion.src.core.models.stages.base.get_disk_usage") as mock_usage:
         mock_usage.return_value.percent = 95.0
         with pytest.raises(OSError, match=r"Disk usage is at 95.0%"):
             stage.pre_flight(task_mock)
@@ -54,9 +50,9 @@ def test_get_stage_offset():
     WHEN get_stage is called with an offset of 1
     THEN it should return the EXTRACT stage name
     """
-    stage = MockStage(Stage.START)
+    stage = MockStage(ActivityType.START)
     next_stage = stage.get_stage(1)
-    assert next_stage == Stage.EXTRACT
+    assert next_stage == ActivityType.EXTRACT
 
     with pytest.raises(ValueError, match="Invalid offset"):
         stage.get_stage(-1)

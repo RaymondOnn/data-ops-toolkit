@@ -2,10 +2,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import ray
-
-from src.core.models.task import ExecutionStatus, TaskSignal
-from src.core.orchestrator.common.task.types import TaskMetadata
-from src.core.orchestrator.contracts.policies.manager import (
+from ingestion.core.models.task import ExecutionStatus, TaskSignal
+from ingestion.core.orchestrator.common.task.types import TaskMetadata
+from ingestion.core.orchestrator.contracts.policies.manager import (
     MaintenancePolicy,
 )
 

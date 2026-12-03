@@ -1,0 +1,389 @@
+"""
+CLI Execution Module.
+
+Provides the Typer-based entry points for manual execution, ad-hoc run
+triggering, and surgical task recovery, bridging user input with the
+engine's runtime modes.
+"""
+
+import traceback
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated, Any
+
+import typer
+from ingestion.cli.state import app, configure_runtime, state
+
+# from ingestion.cli.utils import _write_signal_file
+from ingestion.core.activities.types import ALL_STAGES, ActivityType
+from ingestion.core.contexts import (
+    TaskContextBuilder,
+    parse_cli_overrides,
+)
+from ingestion.core.models.task import TaskManifestFile
+from ingestion.core.orchestrator.factory import assemble_runtime
+from ingestion.core.orchestrator.modes.trigger import TriggerRuntime
+from ingestion.utils.common import setup_logger
+from loguru import logger
+
+
+def _log_startup_msg(
+    dataset: str, partition_date: datetime, from_step: str | None, to_step: str | None
+) -> None:
+    """Constructs and prints a descriptive startup message to the console.
+
+    Args:
+        dataset: The identifier of the dataset being processed.
+        partition_date: The logical date for the ingestion run.
+        from_step: The starting activity label, if restricted.
+        to_step: The ending activity label, if restricted.
+
+    """
+    msg = f"🚀 Initializing {dataset} for {partition_date.date()}"
+    if from_step or to_step:
+        start_label = from_step or ActivityType.first().value
+        end_label = to_step or ActivityType.last().value
+        msg += f" (Range: {start_label} ➔ {end_label})"
+    typer.echo(msg)
+
+
+def _report_run_failures(eg: ExceptionGroup) -> None:
+    """Parses an ExceptionGroup to provide human-readable recovery instructions.
+
+    Args:
+        eg: The group of exceptions collected during parallel execution.
+
+    Raises:
+        IndexError: If the exception message format does not match the
+            expected 'Run: [ID]' pattern.
+
+    Decision: Instructions Parsing.
+    In high-concurrency environments, identifying exactly which run failed
+    can be difficult. We parse the specific run_ids from the failure messages
+    to give the user the exact command needed to resume the task.
+    """
+    typer.secho("\n❌ Some tasks failed during execution.", fg="red", bold=True)
+    typer.echo("To resume failed tasks, use:")
+
+    # Deduplicate run_ids from exception messages
+    run_ids = set()
+    for e in eg.exceptions:
+        msg = str(e)
+        if "Run: " in msg:
+            # Extract run_id: "[Run: 2024... | ActivityType: ...]" -> "2024..."
+            try:
+                rid = msg.split("Run: ")[1].split(" |", maxsplit=1)[0]
+                run_ids.add(rid)
+            except IndexError:
+                continue
+
+    for run_id in sorted(run_ids):
+        typer.secho(f"  python -m ingestion run resume {run_id}", fg="cyan")
+
+
+def _get_trigger_runtime(verbose: int, ray_mode: Any) -> tuple[TriggerRuntime, TaskContextBuilder]:
+    """Bootstraps the execution context and TriggerRuntime for a synchronous run.
+
+    Args:
+        verbose: The verbosity level for logging and diagnostics.
+        ray_mode: The distribution mode (LOCAL, CLUSTER, etc.) to use.
+
+    Returns:
+        tuple: (TriggerRuntime instance, TaskContextBuilder instance).
+
+    Decision: Centralized Assembly.
+    By wrapping the builder and runtime assembly, we ensure that the
+    ExecutionMode is correctly mapped from the CLI flags before the
+    Orchestrator begins discovery, preventing environment mismatch.
+    """
+    builder = TaskContextBuilder()
+    exec_ctx = builder.build_execution_context()
+    exec_ctx.ray_mode = ray_mode
+
+    runtime = assemble_runtime(exec_ctx, builder)
+    if not isinstance(runtime, TriggerRuntime):
+        typer.secho("❌ Error: 'run' command requires TriggerRuntime.", fg="red")
+        raise typer.Exit(code=1)
+
+    return runtime, builder
+
+
+def _apply_run_overrides(overrides: dict, from_step: str | None, to_step: str | None) -> dict:
+    """Injects execution range constraints into the global override dictionary.
+
+    Args:
+        overrides: Existing custom user settings.
+        from_step: The label of the activity to start from.
+        to_step: The label of the activity to stop after.
+
+    Returns:
+        dict: The updated overrides dictionary.
+
+    Decision: Global Range Policy.
+    We fold 'from' and 'to' stages into the '_global' key. This allows
+    individual activity strategies to remain unaware of the total range while
+    the Orchestrator enforces the execution boundaries.
+    """
+    if from_step:
+        overrides.setdefault("_global", {})["from_step"] = from_step
+    if to_step:
+        overrides.setdefault("_global", {})["to_step"] = to_step
+    return overrides
+
+
+def _validate_stage_label(label: str | None) -> str | None:
+    """Verifies that a provided activity label exists in the Activity registry.
+
+    Args:
+        label: The string label to validate.
+
+    Returns:
+        str | None: The validated label.
+    """
+    if not label:
+        return None
+    try:
+        ActivityType(label)
+        return label
+    except (ValueError, KeyError):
+        raise typer.BadParameter(
+            f"Invalid activity '{label}'. Valid stages: {', '.join(ALL_STAGES)}"
+        ) from None
+
+
+def _resume_locally(
+    exec_ctx: Any, builder: Any, run_id: str, from_step: str | None, overrides: dict
+) -> None:
+    """Initializes a local runtime to surgically resume a failed task.
+
+    Args:
+        exec_ctx: The execution context.
+        builder: The context builder for re-provisioning.
+        run_id: The ID of the task to recover.
+        from_step: Optional activity label to rewind to.
+        overrides: Custom settings to apply during recovery.
+
+    Decision: Local Recovery Ownership.
+    In Trigger mode, the CLI assumes full ownership of the execution.
+    It manually triggers the Janitor and drives the engine loop
+    synchronously, providing immediate console feedback to the operator
+    during surgical repairs.
+    """
+    runtime = assemble_runtime(exec_ctx, builder)
+    folder = runtime.orchestrator.state.find_task_path(run_id)
+
+    if not folder:
+        typer.secho(f"❌ Error: Run ID {run_id} not found in workspace.", fg="red")
+        raise typer.Exit(code=1)
+
+    # Apply Surgical Overrides to the quarantined config before recovery
+    if from_step or overrides:
+        updates = {}
+        if from_step:
+            updates["current_step_id"] = from_step
+        if overrides:
+            updates["custom_overrides"] = overrides
+
+        if updates:
+            TaskManifestFile.update(folder_path=folder, updates=updates)
+
+    typer.echo(f"🔧 Recovering task {run_id}...")
+    runtime.orchestrator.janitor.recover_task(folder)
+
+    # In Trigger mode, we must manually drive the engine to process the recovered task
+    typer.echo("🚀 Starting execution engine...")
+    runtime.orchestrator.submit_tasks()
+
+    logger.success(f"Manual resume of {run_id} completed.")
+
+
+@app.command(name="run")
+def execute_pipeline(
+    partition_date: Annotated[
+        datetime | None,
+        typer.Argument(formats=["%Y-%m-%d"], help="The target date for processing (YYYY-MM-DD)"),
+    ],
+    job_id: Annotated[
+        str | None,
+        typer.Option("--job-id", "-j", help="The unique UUID for this run"),
+    ] = None,
+    dataset: Annotated[
+        str | None,
+        typer.Option("--dataset", "-d", help="Dataset identifier (e.g., 'sales_data')"),
+    ] = None,
+    from_step: Annotated[
+        str | None, typer.Option("--from", help="Start execution from this activity")
+    ] = None,
+    to_step: Annotated[
+        str | None, typer.Option("--to", help="Stop execution after this activity")
+    ] = None,
+    verbose: Annotated[
+        int, typer.Option("--verbose", "-v", count=True, help="Set verbosity level")
+    ] = 0,
+    settings: Annotated[
+        list[str] | None,
+        typer.Option("--set", "-s", help="Override config: key=value (e.g. -s batch_size=5000)"),
+    ] = None,
+) -> None:
+    """Execute the ingestion pipeline for a specific date and dataset.
+
+    Args:
+        partition_date: The target date for processing (YYYY-MM-DD).
+        job_id: The unique identifier for this specific pipeline run.
+        dataset: Dataset identifier (e.g., 'sales_data').
+        from_step: Start execution from this specific activity.
+        to_step: Stop execution after this specific activity.
+        debug: Enable verbose logging and diagnostics.
+        settings: Override config parameters using key=value pairs.
+
+    Raises:
+        typer.BadParameter: If required run arguments are missing.
+        typer.Exit: On execution failure.
+
+    Decision: CLI Command Implementation.
+    This is the primary synchronous entry point. It blocks until the
+    Ray cluster completes, providing a post-mortem summary on failure
+    to assist in CI/CD pipeline observability.
+    """
+    if partition_date is None or job_id is None or dataset is None:
+        # Since we removed the callback, Typer handles the help auto-display
+        # for missing arguments in commands automatically.
+        raise typer.BadParameter("Missing required arguments: date, job-id, dataset")
+
+    configure_runtime(
+        verbose=verbose,
+        dry_run=state["dry_run"],
+        ray_mode=state["ray_mode"].value,
+    )
+
+    try:
+        # 1. Setup Environment
+        overrides = _apply_run_overrides(parse_cli_overrides(settings), from_step, to_step)
+        setup_logger(
+            log_dir=Path("./.workspace/logs"),
+            verbose_level=state["verbose_level"],
+            filename=f"{job_id}.jsonl",
+            enqueue=True,
+        )
+
+        # 2. Assemble and Run
+        runtime, _ = _get_trigger_runtime(state["verbose_level"], state["ray_mode"])
+        _log_startup_msg(dataset, partition_date, from_step, to_step)
+
+        runtime.run(
+            job_id=job_id,
+            dataset_id=dataset,
+            partition_date=partition_date.strftime("%Y-%m-%d"),
+            overrides=overrides,
+        )
+
+    except ExceptionGroup as eg:
+        _report_run_failures(eg)
+        raise typer.Exit(code=1) from eg
+
+    except Exception as e:
+        logger.critical(f"Execution failed: {e}")
+        if state["verbose_level"] >= 2:
+            traceback.print_exc()
+        raise typer.Exit(code=1) from e
+    finally:
+        logger.complete()
+
+
+# @app.command(name="add")
+# def add_adhoc_run(
+#     partition_date: Annotated[
+#         str, typer.Argument(help="The partition date (YYYY-MM-DD) for the run")
+#     ],
+#     job_id: Annotated[str, typer.Option("--job-id", "-j", help="The job ID to execute")],
+#     dataset_id: Annotated[
+#         str | None,
+#         typer.Option(
+#             "--dataset",
+#             "-d",
+#             help="Optional: Specific dataset ID within the job. "
+#             "If omitted, all datasets for the job will run.",
+#         ),
+#     ] = None,
+#     env: Annotated[
+#         str, typer.Option("--env", help="Environment to resolve configs from")
+#     ] = "local",
+# ) -> None:
+#     """Triggers an ad-hoc run command for the Always-On Daemon.
+
+#     Args:
+#         partition_date: The date partition for the task.
+#         job_id: The identifier of the job to trigger.
+#         dataset_id: Optional specific dataset filter.
+#         env: The environment (local/dev/prod) for config resolution.
+
+#     Decision: Decoupled Signaling.
+#     This command does not execute the job. It persists a JSON payload as a
+#     .cmd file in the signals directory. The Daemon's CommandProcessor
+#     detects this file and performs the trigger within the managed reactive
+#     loop.
+#     """
+#     builder = TaskContextBuilder(env=env)
+#     exec_ctx = builder.build_execution_context()
+
+#     payload = {
+#         "job_id": job_id,
+#         "partition_date": partition_date,
+#         "dataset_id": dataset_id,
+#     }
+
+#     timestamp = current_timestamp().strftime("%Y%m%d%H%M%S")
+#     unique_id = short_hash(6)
+# _write_signal_file(exec_ctx, f"ADD_{timestamp}_{unique_id}.cmd", payload)
+
+
+@app.command(name="resume")
+def resume_failed_run(
+    run_id: Annotated[str, typer.Argument(help="The specific Run ID to resume")],
+    from_step: Annotated[
+        str | None,
+        typer.Option("--from", help="Force restart from this activity (Rewind)"),
+    ] = None,
+    settings: Annotated[
+        list[str] | None,
+        typer.Option("--set", "-s", help="Override config parameters: key=value"),
+    ] = None,
+    env: Annotated[
+        str, typer.Option("--env", help="Environment to resolve configs from")
+    ] = "local",
+) -> None:
+    """Surgically recovers a failed or held task.
+
+    Args:
+        run_id: The unique identifier of the failed task.
+        from_step: Force a rewind to this specific activity.
+        settings: Key=value overrides for the recovery run.
+        env: Environment to resolve configurations from.
+
+    Raises:
+        typer.BadParameter: If the provided 'from_step' label is invalid.
+
+    Decision: Dual-Mode Recovery.
+    If the Daemon is active (detected via lock file), this drops a RESUME
+    signal. If running in standalone mode, it re-provisions the task and
+    immediately drives the engine loop to process the recovery.
+
+    Decision: Human Override Policy.
+    Manual resumes reset the retry_count in the manifest, assuming that
+    human intervention has resolved the root cause of the previous failure.
+    """
+    builder = TaskContextBuilder(env=env)
+    exec_ctx = builder.build_execution_context()
+
+    _validate_stage_label(from_step)
+
+    # Process overrides if provided
+    overrides = parse_cli_overrides(settings) if settings else {}
+    # payload = {"run_id": run_id, "from_step": from_step, "overrides": overrides}
+
+    if exec_ctx.always_on:
+        #     # --- DAEMON MODE: Drop Signal ---
+        #     _write_signal_file(exec_ctx, f"RESUME_{run_id}.cmd", payload)
+        # else:
+        # --- TRIGGER MODE: Execute Immediately ---
+        _resume_locally(exec_ctx, builder, run_id, from_step, overrides)
