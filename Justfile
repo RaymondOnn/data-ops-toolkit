@@ -6,7 +6,7 @@ import? ".env"
 # Resolve the path to the just executable
 just := just_executable()
 repo_root := justfile_directory()          # ← new: contract for common.just
-import "shared.just"             # ← new: brings in sync/ensure-docker/clean-workspace
+import "shared.just"             # ← new: brings in sync/verify-docker/clean-workspace
 
 # -----------------------------------------------------------------------------
 # App Submodules

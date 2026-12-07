@@ -1,7 +1,7 @@
 # 1. Start Floci
 docker compose -f ../../local.docker-compose.yaml up -d floci
 
-# 2. Initialize Terraform (downloads the AWS provider)
+# 2. Start Terraform (downloads the AWS provider)
 cd environments/local/terraform
 terraform init
 

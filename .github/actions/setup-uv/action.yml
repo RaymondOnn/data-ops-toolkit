@@ -57,4 +57,4 @@ runs:
     - name: Sync Project Dependencies
       if: inputs.skip-sync != 'true'
       shell: bash
-      run: uv sync --locked --all-extras --ci
+      run: uv sync --locked --all-extras --group ci

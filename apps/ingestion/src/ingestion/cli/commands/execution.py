@@ -92,7 +92,7 @@ def _get_trigger_runtime(verbose: int, ray_mode: Any) -> tuple[TriggerRuntime, T
         tuple: (TriggerRuntime instance, TaskContextBuilder instance).
 
     Decision: Centralized Assembly.
-    By wrapping the builder and runtime assembly, we ensure that the
+    By wrapping the builder and runtime assembly, we verify that the
     ExecutionMode is correctly mapped from the CLI flags before the
     Orchestrator begins discovery, preventing environment mismatch.
     """
@@ -246,7 +246,7 @@ def execute_pipeline(
     to assist in CI/CD pipeline observability.
     """
     if partition_date is None or job_id is None or dataset is None:
-        # Since we removed the callback, Typer handles the help auto-display
+        # Since we removed the callback, Typer handles the help auto-show
         # for missing arguments in commands automatically.
         raise typer.BadParameter("Missing required arguments: date, job-id, dataset")
 

@@ -22,6 +22,7 @@ dev = [
     "import-linter>=2.0",
     "pyright",
     "pytest-cov",
+    "vale",
 ]
 ci = [
     "difftrace>=1.0.6", # or "bough", but difftrace has stronger transitive dependency analysis capabilities
@@ -121,7 +122,7 @@ extend-select = [
     "A",        # detect shadowed builtins
     "B",        # flake8-bugbear
     "BLE",      # disallow catch-all exceptions
-    "C4",       # Catch incorrect use of comprehensions, dict, list, etc
+    "C4",       # Catch wrong use of comprehensions, dict, list, etc
     "COM",      # enforce trailing comma rules
     "DTZ",      # require strict timezone manipulation with datetime
     "E",        # PyCodeStyle errors

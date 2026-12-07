@@ -179,7 +179,7 @@ class OracleClient(DBClient):
     #             LOG.debug("Executing SQL query", extra={"query": query})
     #             cursor.execute(query)
 
-    #             # Ensure we have a valid description (required for column names)
+    #             # Verify we have a valid description (required for column names)
     #             if cursor.description is None:
     #                 return
 

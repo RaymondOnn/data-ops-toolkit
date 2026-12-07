@@ -40,7 +40,7 @@ class OverwriteAdmission(AdmissionPolicy):
         In Trigger (manual) mode, a user request implies that any previous
         state for that partition (even if currently running or failed)
         should be disregarded in favor of the new command. By inlining
-        the eviction pattern and logic, we ensure the "Clear-then-Set"
+        the eviction pattern and logic, we verify the "Clear-then-Set"
         sequence is atomic within the lock.
         """
         pattern = f"{cache.prefix}:*:{task_meta.run_id}"

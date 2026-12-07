@@ -4,10 +4,9 @@ from typing import Any
 import polars as pl
 from api.connector import APIConnector
 from credentials.secret import Secret
-from loguru import logger
-
 from ingestion.services.base import Service
 from ingestion.services.contracts import Source
+from loguru import logger
 
 LOG = logger
 

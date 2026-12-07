@@ -66,7 +66,7 @@ def catch_exception(func):
         except Exception:
             # Capture the context but don't silence the error
             LOG.error("Execution failed in [%s]", section)
-            # We re-raise to ensure the Orchestrator/Ray knows the task failed
+            # We re-raise to verify the Orchestrator/Ray knows the task failed
             raise
 
     return wrapper

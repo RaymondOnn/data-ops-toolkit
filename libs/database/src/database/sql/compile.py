@@ -317,7 +317,7 @@ class SQLCompiler:
         If `sql` is provided alongside other clause fields (e.g. select, where, group_by),
         the `sql` block is wrapped as a FROM subquery.
         """
-        # 0. Validation: Ensure a source (from_table or sql) is provided
+        # 0. Validation: Verify a source (from_table or sql) is provided
         if not block.from_table and not block.sql:
             block_identifier = f"CTE '{block.name}'" if block.name else "Main query block"
             raise SQLCompilationError(

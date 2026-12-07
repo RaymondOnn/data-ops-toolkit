@@ -54,7 +54,7 @@ class TestFileMixin:
     def test_mount_archive_fs_zip(self, mock_fsspec, client, mock_fs):
         """
         GIVEN a path to a .zip archive
-        THEN it should initialize a ZipFileSystem and return contained files
+        THEN it should start a ZipFileSystem and return contained files
         WHEN get_reader_context is called
         """
         mock_zip_fs = MagicMock()

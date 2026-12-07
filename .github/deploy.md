@@ -50,7 +50,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
 
-      - name: Ensure Release PR Exists
+      - name: Verify Release PR Exists
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -325,7 +325,7 @@ rsync -az --delete --exclude='__pycache__/' --exclude='.venv/' \
 
 ## 5. Prerequisites & Environment Setup
 
-To activate the infrastructure engine, ensure the following settings are configured:
+To activate the infrastructure engine, verify the following settings are configured:
 
 1. Repository Target Branch: Create a branch named exactly release/production and push it to your remote repository.
 2. GitHub Repository Actions Secrets: Navigate to Settings -> Secrets and variables -> Actions and populate the following keys:

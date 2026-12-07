@@ -211,7 +211,7 @@
 #             time.sleep(15)
 #         finally:
 #             for b in burners:
-#                 b.terminate()
+#                 b.stop()
 
 #         return True, None
 

@@ -19,7 +19,7 @@ provider "aws" {
   region = var.aws_region
 
   # Floci requires dummy credentials because the AWS provider refuses to
-  # initialize without some credential source. Floci itself does not
+  # start without some credential source. Floci itself does not
   # validate them (unless you explicitly enable auth checks).
   # Reference: https://floci.io/floci/getting-started/terraform/
 #   access_key = "test"

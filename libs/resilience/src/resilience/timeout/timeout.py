@@ -36,7 +36,7 @@ class TimeoutManager:
         # Override configurations
         self._configs: dict[TimeoutType, TimeoutConfig] = {}
 
-        # Initialize with defaults
+        # Start with defaults
         for timeout_type in TimeoutType:
             self._configs[timeout_type] = TimeoutConfig(
                 value=self._defaults[timeout_type],

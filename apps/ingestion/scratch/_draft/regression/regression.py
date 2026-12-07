@@ -4,9 +4,9 @@
 # data drift, schema changes, and missing records.
 
 # Workflow per dataset:
-# 1. Ensure candidate clone table exists (create if missing, truncate if exists)
+# 1. Verify candidate clone table exists (create if missing, truncate if exists)
 # 2. Run candidate ingestion into candidate clone
-# 3. Ensure baseline data exists (create table and run baseline if missing)
+# 3. Verify baseline data exists (create table and run baseline if missing)
 # 4. Compare using datacompy-style logic (no external dependency)
 # 5. Generate detailed report with match percentages and drift samples
 # """
@@ -91,7 +91,7 @@
 
 #         Notes:
 #             Decision: Isolated Environments.
-#             We use a single 'env' for both baseline and candidate runs to ensure that
+#             We use a single 'env' for both baseline and candidate runs to verify that
 #             connectivity, credentials, and network paths are identical, effectively
 #             isolating code changes as the only variable in the test.
 #         """
@@ -185,14 +185,14 @@
 #         """Initializes task contexts and resolves the required sink services.
 
 #         Args:
-#             dataset_ids (set[str]): The set of dataset IDs to initialize.
+#             dataset_ids (set[str]): The set of dataset IDs to start.
 
 #         Raises:
 #             ValueError: If the context builder fails to generate a valid context.
 
 #         Notes:
 #             Decision: Service Resolution.
-#             We pre-resolve sinks to ensure that credentials are valid before starting
+#             We pre-resolve sinks to verify that credentials are valid before starting
 #             any ingestion. This prevents partial suite failures due to
 #             authentication issues halfway through a run.
 #         """
@@ -240,12 +240,12 @@
 #             candidate_table = f"{orig}{CANDIDATE_SUFFIX}"
 #             baseline_table = f"{orig}{BASELINE_SUFFIX}"
 
-#             # Phase 1: Ensure candidate table exists and has current data
+#             # Phase 1: Verify candidate table exists and has current data
 #             if not self._prepare_candidate_data(dataset_id, candidate_table):
 #                 self._record_failure(dataset_id, "Candidate preparation failed")
 #                 return
 
-#             # Phase 2: Ensure baseline data exists (create if missing)
+#             # Phase 2: Verify baseline data exists (create if missing)
 #             if not self._prepare_baseline_data(dataset_id, baseline_table):
 #                 self._record_failure(dataset_id, "Baseline data unavailable")
 #                 return

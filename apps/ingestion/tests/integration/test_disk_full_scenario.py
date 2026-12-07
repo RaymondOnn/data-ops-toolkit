@@ -50,7 +50,7 @@ def test_disk_full_halts_task_execution(runtime, tmp_path):
     assert "FAILED" in str(task.workspace.path)
     assert not (runtime.exec_ctx.active_path / task.workspace.path.name).exists()
 
-    # Cleanup: Ensure the mock doesn't affect other tests
+    # Cleanup: Verify the mock doesn't affect other tests
     # (though autouse fixtures should handle this)
     # If you were to create a large dummy file, you'd delete it here.
     # For this test, mocking get_disk_usage is sufficient.

@@ -34,10 +34,10 @@ def test_transformer_apply_lazy_execution():
     df = pl.DataFrame({"id": [1, 2, 3]})
     result_lf = transformer.apply(df.lazy(), ctx)
 
-    # Ensure it is still a LazyFrame (not collected yet)
+    # verify it is still a LazyFrame (not collected yet)
     assert isinstance(result_lf, pl.LazyFrame)
 
-    # Verify the results after collection
+    # verify the results after collection
     result_df = cast("pl.DataFrame", result_lf.collect())
     assert "_is_processed" in result_df.columns
     assert all(result_df["_is_processed"])

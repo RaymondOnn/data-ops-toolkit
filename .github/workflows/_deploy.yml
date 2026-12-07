@@ -34,7 +34,7 @@
 # Secrets (environment-scoped):
 #   SSH_PRIVATE_KEY, SSH_USER
 
-name: Deploy to One Environment
+name: "[Reusable] Deploy to One Environment"
 
 on:
   workflow_call:

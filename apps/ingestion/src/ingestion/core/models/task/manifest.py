@@ -166,7 +166,7 @@ class TaskManifestFile:
         """
         Persists manifest data to disk atomically.
 
-        Uses a temporary file and an atomic replace operation to ensure that
+        Uses a temporary file and an atomic replace operation to verify that
         the manifest is never in a partially-written state if a crash occurs.
 
         """

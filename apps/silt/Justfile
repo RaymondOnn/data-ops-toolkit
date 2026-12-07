@@ -28,7 +28,7 @@ run *args:
     uv run --project {{root_dir}} python -m {{app_name}} {{args}}
 
 # --- Optional App Infrastructure Recipes ---
-# docker-up: ensure-docker
+# docker-up: verify-docker
 #     {{dc}} up -d --remove-orphans
 #
 # docker-down:

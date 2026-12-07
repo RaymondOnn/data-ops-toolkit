@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Initialize Environment
+      - name: Start Environment
         uses: ./.github/actions/setup-uv
         with:
           python-version: ${{ matrix.python-version }}
@@ -40,7 +40,7 @@ jobs:
 
       - name: Run tests
         run: |
-          # We use uv run to ensure pytest uses the resolved workspace environment
+          # We use uv run to verify pytest uses the resolved workspace environment
           uv run pytest --cov=src --cov-report=xml --cov-fail-under=80 -v
 
       - name: Archive Code Coverage

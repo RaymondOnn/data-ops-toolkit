@@ -68,7 +68,7 @@ class StateStore:
             task_ref: Reference containing task identity and status.
 
         Decision: Immutable Identity.
-        We derive the initial record from the TaskRef to ensure the
+        We derive the initial record from the TaskRef to verify the
         registry's view of identity (Job/Dataset/Partition) never drifts
         from the physical workspace hierarchy.
         """

@@ -1,5 +1,5 @@
 # .github/workflows/hello.yml
-name: Hello
+name: "[Dev] Hello"
 on:
   workflow_dispatch:
 jobs:

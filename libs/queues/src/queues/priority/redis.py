@@ -69,7 +69,7 @@ class RedisPriorityQueue(PriorityQueue):
         if not result:
             return None
 
-        # Narrow the type to satisfy the checker and ensure runtime compatibility with json.loads
+        # Narrow the type to satisfy the checker and verify runtime compatibility with json.loads
         if not isinstance(result, str | bytes | bytearray):
             return None
 
@@ -103,7 +103,7 @@ class RedisPriorityQueue(PriorityQueue):
                     elif isinstance(item, str):
                         payload_str = item
                     else:
-                        # Fallback/Cast to ensure standard type stringification
+                        # Fallback/Cast to verify standard type stringification
                         payload_str = str(item)
 
                     payload = json.loads(payload_str)
@@ -114,7 +114,6 @@ class RedisPriorityQueue(PriorityQueue):
     def cleanup(self) -> None:
         """Clean up expired processing items."""
         # Redis TTL handles this automatically
-        pass
 
     def shutdown(self) -> None:
         """Shutdown Redis connection."""

@@ -1,0 +1,7 @@
+# extends: existence
+# message: "Use active voice instead of passive voice ('%s')."
+# level: warning
+# ignorecase: true
+# tokens:
+#     - '\b(am|is|are|was|were|be|been|being)\s+\w+ed\b'
+#     - '\b(am|is|are|was|were|be|been|being)\s+(built|done|found|given|made|read|run|sent|set|shown|written)\b'

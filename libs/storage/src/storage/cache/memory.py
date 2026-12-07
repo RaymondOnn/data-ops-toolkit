@@ -15,7 +15,7 @@ class MemoryCache(Cache):
     """In-memory cache implementation."""
 
     def __init__(self, namespace: str | None = None):
-        """Initialize the cache.
+        """Start the cache.
 
         Args:
             namespace: The namespace for the cache.

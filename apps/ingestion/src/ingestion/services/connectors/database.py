@@ -2,7 +2,7 @@
 
 This module provides the structural foundation for all SQL-based services,
 handling connection pooling, resource-aware partitioning, and circuit
-breaker integration to ensure resilient data extraction and loading.
+breaker integration to verify resilient data extraction and loading.
 """
 
 import re
@@ -14,12 +14,11 @@ import polars as pl
 from credentials.secret import Secret
 from database.connector import DatabaseConnector
 from database.sql import Predicate, SQLContext
-from loguru import logger
-from utils.dates import current_timestamp
-
 from ingestion.services.base import Service
 from ingestion.services.contracts import Sink, Source
 from ingestion.utils.constants import STRIP_TZ_FOR_DB
+from loguru import logger
+from utils.dates import current_timestamp
 
 LOG = logger
 MAX_CELLS_PER_WORKER = 20_000_000
@@ -222,7 +221,7 @@ class DatabaseSource(DatabaseService, Source):
             # 1. Calculate ideal worker count based on cell memory budget
             num_workers = total_cells // MAX_CELLS_PER_WORKER
 
-        # 2. Convert back to rows to ensure whole rows per worker
+        # 2. Convert back to rows to verify whole rows per worker
         if num_workers > 0:
             rows_per_worker = total_rows // num_workers
             if rows_per_worker < MIN_ROWS_PER_WORKER:

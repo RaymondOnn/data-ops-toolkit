@@ -271,7 +271,7 @@ class Doctor:
         return all_ok
 
     def _init_secret_provider(self) -> None:
-        """Initialize secret provider if available."""
+        """Start secret provider if available."""
         try:
             provider_cfg = self.builder.app_settings.get("secret_provider", {}).to_dict()
             ServiceFactory.get_provider(provider_cfg)

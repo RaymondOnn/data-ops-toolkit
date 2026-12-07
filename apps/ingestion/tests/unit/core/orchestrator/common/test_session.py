@@ -36,7 +36,7 @@ class TestTaskSession:
     ):
         """
         GIVEN a TaskSession with a valid executor and task_ref
-        THEN it should initialize the Task, check in, and remove markers
+        THEN it should start the Task, check in, and remove markers
         WHEN __enter__ is called
         """
         mock_task = mock_task_cls.return_value

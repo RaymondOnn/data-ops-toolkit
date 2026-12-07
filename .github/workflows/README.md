@@ -66,7 +66,7 @@ Five workflows:
 | `deploy-pipeline.yml` | `workflow_dispatch` | Orchestrator. Resolve, build, deploy env-by-env. |
 | `cd.yaml` | `workflow_call` | Deploy one environment from pre-built artifacts. |
 | `_build-and-publish.yml` | `workflow_call` | Build one PEX, upload to S3, verify, GC. |
-| `release-pr-manager.yml` | `push:main`, PR events on `release/production` | Ensure the Deployment PR exists; suggest labels; refresh dashboard. |
+| `release-pr-manager.yml` | `push:main`, PR events on `release/production` | Verify the Deployment PR exists; suggest labels; refresh dashboard. |
 | `undo-commit.yml` | `workflow_dispatch` | Revert a merged PR on `main`. |
 
 **Design invariants.** Read these before changing any workflow.
@@ -537,7 +537,7 @@ Actions → Deploy Pipeline → Run workflow → force_build: true
 | `.github/workflows/deploy-pipeline.yml` | Orchestrator. Resolve → build → deploy × 3 → finalize. |
 | `.github/workflows/cd.yaml` | Deploy one environment (atomic swap per app). |
 | `.github/workflows/_build-and-publish.yml` | Build one PEX, upload to S3, verify, GC. |
-| `.github/workflows/release-pr-manager.yml` | Ensure Deployment PR; suggest labels; refresh dashboard. |
+| `.github/workflows/release-pr-manager.yml` | Verify Deployment PR; suggest labels; refresh dashboard. |
 | `.github/workflows/undo-commit.yml` | Revert a merged PR on `main`. |
 | `.github/actions/build-pex` | Composite: build `deps.pex` + `<app>.pex`. |
 | `.github/actions/python-env` | Composite: Python + uv, with `skip-sync`. |
