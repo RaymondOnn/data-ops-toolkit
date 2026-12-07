@@ -176,7 +176,7 @@ def tag_rejects(
     reason: str = "UPSTREAM_PARSE_ERROR",
     detail_column: str = "rejects_reason",
 ) -> pl.DataFrame:
-    """Ensure `quarantine_reason` is set, merged with a per-source detail.
+    """Verify `quarantine_reason` is set, merged with a per-source detail.
 
     When the source provides a `detail_column` (DuckDB rejects put their
     explanation in `rejects_reason`), it is merged in as `<reason>: <detail>`.

@@ -18,7 +18,7 @@ WITH dates AS (
     )
 )
 , time_spine AS (
-    -- OPTIMIZATION: Generate a window covering the last 24 hours to ensure all daily jobs appear.
+    -- OPTIMIZATION: Generate a window covering the last 24 hours to verify all daily jobs appear.
     -- 1441 minutes total (24 hours + 1 min overlap).
     SELECT
         toDateTime64((SELECT TODAY_START_LC FROM dates) + INTERVAL number MINUTE, 3) as tick
@@ -93,7 +93,7 @@ SELECT
 FROM latest_schedules S
 JOIN expanded_occurrences E ON S.JOB_ID = E.JOB_ID AND S.DATASET_ID = E.DATASET_ID
 LEFT JOIN latest_runs L ON S.JOB_ID = L.JOB_ID AND S.DATASET_ID = L.DATASET_ID
--- Ensure we don't trigger slots that are already registered in the log
+-- Verify we don't trigger slots that are already registered in the log
 LEFT ANY JOIN META.EXECUTION_LOG LOG
     ON S.JOB_ID = LOG.JOB_ID
     AND S.DATASET_ID = LOG.DATASET_ID

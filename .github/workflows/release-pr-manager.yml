@@ -6,7 +6,7 @@
 #   Suggest deploy labels for apps with pending changes.
 #
 # Triggers:
-#   push:main      → ensure PR exists; update dashboard; suggest labels
+#   push:main      → verify PR exists; update dashboard; suggest labels
 #   workflow_dispatch → same
 #   pull_request   → update dashboard; suggest labels
 #                    (only for PRs from "main")
@@ -42,7 +42,7 @@ jobs:
           fetch-depth: 0
           ref: main
 
-      - name: Ensure PR and Update Dashboard
+      - name: Verify PR and Update Dashboard
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

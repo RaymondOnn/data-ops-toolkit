@@ -37,7 +37,7 @@ class S3Client(FileSystemClient):
         s3_endpoint_url: str | None = None,
         **options: Any,
     ) -> None:
-        """Initialize S3 client with storage options."""
+        """Start S3 client with storage options."""
         super().__init__(url, **options)
         self.region = region
         self.sts_endpoint_url = sts_endpoint_url
@@ -126,7 +126,7 @@ class S3Client(FileSystemClient):
     # =========================================================================
 
     def _ensure_bucket(self, path: str) -> None:
-        """Ensure bucket exists, create if missing (useful for LocalStack)."""
+        """Verify bucket exists, create if missing (useful for LocalStack)."""
         bucket = path.replace("s3://", "").lstrip("/").split("/")[0]
         if not self.exists(f"s3://{bucket}"):
             LOG.info(f"Creating missing bucket: {bucket}")

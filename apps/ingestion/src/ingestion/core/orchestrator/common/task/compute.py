@@ -111,7 +111,7 @@ class Compute:
         return {"CPU": cores, "IO": io_slots, "MEM": memory_gb}
 
     def _init_ray_cluster(self) -> None:
-        """Initialize Ray cluster with custom resources."""
+        """Start Ray cluster with custom resources."""
         LOG.trace(
             "[DISPATCH] ray init start",
             mode=self.exec_ctx.ray_mode,

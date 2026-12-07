@@ -21,10 +21,8 @@ class BaseIOClient(ABC):
 
     @abstractmethod
     def open(self, path: str, mode: str = "rb") -> Any:
-        """Initialize the connection/pool/file-handle"""
-        pass
+        """Start the connection/pool/file-handle"""
 
     @abstractmethod
     def close(self) -> None:
         """Clean up resources"""
-        pass

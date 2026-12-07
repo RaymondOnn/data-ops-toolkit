@@ -14,17 +14,7 @@ idea: two extract steps -> merge the two datasets
 idea: dry run mode
 idea: run budgets i.e max_run_events, max_run_duration
 idea: add cdc ingestion
-idea: quarantine process (after write / publish)
-  - Write the problematic rows into a qurantine file in jsonl format, saved to the data folder.
-  - {
-    "_quarantine_reason": "INVALID_NULL_PRIMARY_KEY",
-    "_quarantine_step": "normalize_transform",
-    "_quarantine_timestamp": "2026-08-03T18:04:12",
-    "order_id": null,
-    "amount": 150.00
-  } or a database table
-  - Have a threshold to decide whether to go ahead with the load process. The threshold is to be discussed with the stakeholder.
-  - The task folder is moved to FAILED/ and either the quarantine file or symlink to the file will be available in the task folder.
+
 idea: add lakehouse client i.e. iceberg, delta
 idea: add api clients
 qn: rerun the entire stage or saving progress. especially for api pagination
@@ -88,9 +78,9 @@ ingestr / filament, https://github.com/galaxy-io/filament
 
 ### K8S Deployment Readiness (Revisit during actual deployment)
 
-- [ ] **Cgroup Memory Reconciliation**: Refine `check_k8s_vitals` to ensure `Compute` uses pod limits instead of node memory.
+- [ ] **Cgroup Memory Reconciliation**: Refine `check_k8s_vitals` to verify `Compute` uses pod limits instead of node memory.
 - [ ] **Storage Latency Benchmarking**: Tune `check_storage_performance` thresholds based on chosen cloud storage (EFS vs EBS).
-- [ ] **Downward API Integration**: Ensure Pod Name/Namespace env vars are correctly mapped in Helm charts.
+- [ ] **Downward API Integration**: Verify Pod Name/Namespace env vars are correctly mapped in Helm charts.
 - [ ] **Ray-on-K8S Lifecycle**: Validate `ray.shutdown()` behavior during Pod pre-stop hooks.
 
 1. Artifact Verification (The "MD5 Handshake")
@@ -162,9 +152,9 @@ Implement logic to only build and upload deps.pex if pyproject.toml or requireme
 Multi-Container Deployment:
 Use GitHub environment features to dynamically map SSH ports for targeting different containers (e.g., DEV vs. PROD).
 K8S Deployment Readiness (Revisit during actual deployment):
-Refine check_k8s_vitals to ensure Compute uses pod limits instead of node memory.
+Refine check_k8s_vitals to verify Compute uses pod limits instead of node memory.
 Tune check_storage_performance thresholds based on chosen cloud storage (EFS vs EBS).
-Ensure Pod Name/Namespace environment variables are correctly mapped via Downward API integration in Helm charts.
+Verify Pod Name/Namespace environment variables are correctly mapped via Downward API integration in Helm charts.
 Validate ray.shutdown() behavior during Pod pre-stop hooks.
 4. Data Handling & Quality
 Schema Merging Type Conflicts: In ExtractStage._merge_schemas, add logic to handle type conflicts (e.g., Float vs Int) when merging schemas from multiple files.
@@ -179,7 +169,7 @@ Implement garbage_collect to purge orphaned files not registered in the manifest
 Implement rebuild_metadata_from_manifest to reconstruct metadata from the manifest.
 5. Regression Testing Enhancements
 Data Reuse: Implement a mechanism to reuse extracted data from a baseline job for test jobs when the ExtractStep has not changed.
-Multi-Dataset Regression: Ensure the regression testing framework fully supports scenarios involving one or more datasets.
+Multi-Dataset Regression: Verify the regression testing framework fully supports scenarios involving one or more datasets.
 Affected Dataset Discovery: Enhance the ability to figure out which datasets are affected by changes (the test impact command exists, but the requirements suggest further refinement).
 Comparison without Primary Key: Explore hash-based bucketing or other strategies for data comparison when datasets lack a primary or natural join key.
 
@@ -188,7 +178,7 @@ You need to test the "handshakes" between the Orchestrator, the Disk, and the Ra
 Here is how I recommend splitting the testing to cover all components and processes:
 
 Tier 1: Atomic Component Testing (Logic & Rules)
-These tests ensure individual classes behave correctly without requiring Ray or a Database.
+These tests verify individual classes behave correctly without requiring Ray or a Database.
 
 Context Builder: Verify hierarchical lookup (Dataset > Job > App) and ${VAR} expansion.
 Format Handlers: Test ParquetHandler, CSVHandler, and JSONHandler with small edge-case files (BOMs, trailing commas, empty files).
@@ -214,106 +204,33 @@ Tier 4: Resilience & Chaos (Distributed Stress)
 Zombie Detection: Start a task, kill the Ray worker process, run recover_zombie_tasks, and verify it re-queues.
 Backpressure: Spoil the CPU usage and verify Compute._can_fit returns False, holding tasks in WAITING.
 
-## 1. The Trigger & Command Handshake
 
-**Boundary**: `CLI` ➔ `Daemon`
-**Goal**: Verify signal files are correctly prioritized and parsed.
+Phase 1: Safety Net & Repo Hygiene (Do First)
 
-- **Test Case**: Ad-hoc run injection.
-- **Test Case**: Priority command processing (STOP vs RESUME).
+You can't keep PRs small safely if CI is broken or you're afraid of regressions. Doing folder/doc cleanup before refactors also prevents painful merge conflicts.
 
-## 2. The Resource & Dispatch Handshake
+Fix CI Workflow (CICD) — Get lint, type-checking, and existing tests green on every PR.
+Regression Testing (baseline) (New Work) — Start small: 1–2 end-to-end golden-path tests so refactors are safe.
+Sustainable documentation strategy (Others) — Define lightweight rules (e.g., update AGENTS.md / ADRs only on boundary changes) so docs don't bloat every PR.
+Optimize folder structure for LLM assistance (Others) — Make this a pure move/rename PR with zero logic changes.
+Phase 2: Error, Monitoring & Queue Foundations
 
-**Boundary**: `TaskManager` ➔ `Compute` ➔ `Ray`
-**Goal**: Ensure 2GB RAM limits and stage priorities are enforced.
+TryAgainLater, ServiceMonitor, TimeoutMonitor, and Alerts all depend on your exception and retry model. Doing these in order prevents rework. 5. Improve error handling & custom exceptions (Refactors) — Establish the exception hierarchy first. 6. Refactor TryAgainLater (Refactors) — Align with the new exception hierarchy. 7. Refactor ServiceMonitor (Refactors) — Build on the cleaned-up retry/error types. 8. Rework TimeoutMonitor: timeout vs duration thresholds (Refactors) — Clean, isolated PR once monitor conventions are set. 9. Task queue: declare persisted jobs on init + clear option (Refactors) — Strong crash-recovery story for a portfolio review.
 
-- **Test Case**: Backpressure (holding tasks in WAITING).
-- **Test Case**: Priority Dispatch (ARCHIVE tasks leapfrog EXTRACT tasks).
+Phase 3: Data Contracts, Quarantine & Core Pipeline
 
-## 3. The Physical State Handshake
+Data quality and schema contracts are standout portfolio talking points for a data-ops project. 10. Schema Management Object (Refactors) — Foundation for quarantine and table formats. 11. More fully-featured quarantine class for files (Leftover polish) — Leverages the schema & error foundations. 12. Quarantine recovery process for quarantine rows (Leftover polish) — Replay/reprocess story built on #10–11. 13. Runvars to include source metadata (Leftover polish) — Small, self-contained PR. 14. Re-design custom transform function process (Refactors) — Isolated to the transform stage. 15. Partition-based configuration (Refactors) — Sets up clean backfill and trigger semantics.
 
-**Boundary**: `Ray Worker` ➔ `TaskWorkspace` ➔ `Filesystem`
-**Goal**: Verify deterministic pathing and symlink portability.
+Phase 4: CLI, Triggers & Operator UX (Best Demo Material)
+Rework CLI entrypoint + add --backfill flag (Leftover polish) — Builds directly on partition-based config (#15).
+Dry-run mode (mass generate dependency graphs) (New Work) — Great visual/CLI output to showcase in your README.
+Migration to Trigger-only (New Work) — Cleaner once CLI, queue recovery, and dry-run are settled.
+Alerts System (logs, email alerts) (New Work) — Plugs cleanly into your already-refactored exceptions, ServiceMonitor, and TimeoutMonitor.
+Phase 5: Connectors & Full Deployment Pipeline (Last / Parallelizable)
 
-- **Test Case**: Hierarchical data vault creation (`data/job/ds/date/run`).
-- **Test Case**: Relative symlink verification (portable across Pods).
+These are independent extensions—keep them to 1 PR per client or workflow. 20. Finish up implementing API Clients (Leftover polish) — Split into 1 PR per client. 21. Add table format clients (New Work) — Split into 1 PR per format (Iceberg/Delta/etc.), using Schema Management (#10). 22. Finalize workflow for Rollback (CICD) — Easier to finalize once triggers and app behavior are stable. 23. Add test scripts for full deployment pipeline (CICD) — Ties CI, deploy, and rollback together end-to-end.
 
-## 4. The Event Feedback Loop
-
-**Boundary**: `TaskWorkspace` ➔ `SignalProcessor` ➔ `Orchestrator`
-**Goal**: Ensure the "Tick" triggers only when work is physically complete.
-
-- **Test Case**: Zero-byte signal detection (.done, .fail).
-- **Test Case**: Signal coalescing (handling multiple completions in one tick).
-
-## 5. The Maintenance & Recovery Handshake
-
-**Boundary**: `Janitor` ➔ `StateStore` ➔ `Filesystem`
-**Goal**: Ensure surgical recovery doesn't leave "ghost" markers.
-
-- **Test Case**: Rewind integrity (purging markers forward of the resume point).
-- **Test Case**: TTL Expiry (Recursive folder cleanup in data vault).
-
-**Boundary**: `CLI` ➔ `Daemon`
-**Goal**: Verify signal files are correctly prioritized and parsed.
-
-- **Test Case**: Ad-hoc run injection.
-- **Test Case**: Priority command processing (STOP vs RESUME).
-- **Test Case**: Backpressure (holding tasks in WAITING).
-- **Test Case**: Priority Dispatch (ARCHIVE tasks leapfrog EXTRACT tasks).
-- **Test Case**: Hierarchical data vault creation (`data/job/ds/date/run`).
-- **Test Case**: Relative symlink verification (portable across Pods).
-- **Test Case**: Zero-byte signal detection (.done, .fail).
-- **Test Case**: Signal coalescing (handling multiple completions in one tick).
-- **Test Case**: Rewind integrity (purging markers forward of the resume point).
-- **Test Case**: TTL Expiry (Recursive folder cleanup in data vault).
-
-## 2. The Resource & Dispatch Handshake
-
-**Boundary**: `TaskManager` ➔ `Compute` ➔ `Ray`
-**Goal**: Ensure 2GB RAM limits and stage priorities are enforced.
-
-## 3. The Physical State Handshake
-
-**Boundary**: `Ray Worker` ➔ `TaskWorkspace` ➔ `Filesystem`
-**Goal**: Verify deterministic pathing and symlink portability.
-
-## 4. The Event Feedback Loop
-
-**Boundary**: `TaskWorkspace` ➔ `SignalProcessor` ➔ `Orchestrator`
-**Goal**: Ensure the "Tick" triggers only when work is physically complete.
-
-## 5. The Maintenance & Recovery Handshake
-
-**Boundary**: `Janitor` ➔ `StateStore` ➔ `Filesystem`
-**Goal**: Ensure surgical recovery doesn't leave "ghost" markers.
-
-Here's what we need to do:
-
-1. Add google style docstrings to each method / function
-
-- For short simple functions, a one line docstring is fine
-- For complex functions, provide the full docstring (including args, returns, examples).
-- Especially for architectural decisions, includes notes on the decisions made.
-
-1. Create unit tests for each module.
-
-- Please avoid writing brittle tests.
-- Only for unit test docstrings, use the GIVEN-THEN-WHEN pattern.
-- Keep to the char per line limit.
-
-1. Could you help to improve / simplify / reduce this code? Feel free to rename the functions if deem appropriate. I think the names can be better
-For Context:
-
-- Here's the regression testing process:
-  - We need two tables, hence the need for the clone table, one for each run.
-  - Baseline run loads into clone table
-  - Candidate run loads into the other table
-  - Then we compare datasets from the two table and generate a datacompy style report
-  - Then we drop the table for the candidate run so that for subsequent testing, we only need to do the candidate run and we can compare the dataset.
-  - NOTE: I want a datacompy style report but not use datacompy for the comparision!!
-- Let's pass the test date via run().
-- The environments are isloated so baseline_env and candidate_env will always be the same.
-- For cleanup, we will need the option to drop both cloned tables, just the candidate table or just the baseline table.
-
-1. Would you recommend a final cleanup method that we can trigger separately once we are done with regression testing? Or perhaps a generic drop table cli command that drops any specified table?
+3 Rules to Keep Every PR Small
+Separate structure from behavior: Never mix a file move (#4) or a refactor (#5–9) with a new feature.
+Use a two-step split for big refactors: PR A introduces the new interface/class alongside the old one; PR B migrates callers and deletes the old code.
+1 connector = 1 PR: Never bundle multiple API clients (#20) or table formats (#21) into one PR.

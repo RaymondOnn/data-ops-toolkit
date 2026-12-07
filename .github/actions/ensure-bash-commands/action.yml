@@ -1,15 +1,15 @@
-name: 'Ensure Bash Commands'
+name: 'Verify Bash Commands'
 description: 'Install missing CLI commands (aws, rsync, jq, unzip, curl) idempotently'
 
 inputs:
   commands:
-    description: 'Space-separated list of commands to ensure. Supported: aws, rsync, jq, unzip, curl'
+    description: 'Space-separated list of commands to verify. Supported: aws, rsync, jq, unzip, curl'
     required: true
 
 runs:
   using: "composite"
   steps:
-    - name: Ensure commands
+    - name: Verify commands
       shell: bash
       env:
         TOOLS: ${{ inputs.commands }}

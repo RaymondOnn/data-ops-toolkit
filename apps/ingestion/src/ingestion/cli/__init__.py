@@ -2,7 +2,7 @@
 CLI Package Initializer.
 
 Decision: Self-Configuring Package (ADR 015).
-By moving registration and module discovery here, we ensure that any
+By moving registration and module discovery here, we verify that any
 module importing 'app' receives a fully wired Typer instance, preventing
 circular dependencies between implementation modules and the entry point.
 """

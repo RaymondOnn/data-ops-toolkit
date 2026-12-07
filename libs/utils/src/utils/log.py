@@ -135,7 +135,7 @@ def setup_logging(
     highlight_keys: set[str] | None = None,
     silence_packages: list[str] | None = None,
 ) -> None:
-    """Initialize logging with console and JSON file sinks.
+    """Start logging with console and JSON file sinks.
 
     Args:
         log_dir: Directory to store log files.

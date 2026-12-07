@@ -8,7 +8,7 @@ sync:
     cd {{repo_root}} && uv sync --all-packages --group dev
     @echo "✅ Environment synced."
 
-ensure-docker:
+verify-docker:
     @if ! docker info > /dev/null 2>&1; then \
         echo "🐳 Docker daemon is not running. Attempting to start..."; \
         if [[ "$OSTYPE" == "darwin"* ]]; then \

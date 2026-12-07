@@ -1,7 +1,3 @@
-"""Tests for api.paginate.stream."""
-
-from __future__ import annotations
-
 from http import HTTPMethod
 from typing import Any, cast
 

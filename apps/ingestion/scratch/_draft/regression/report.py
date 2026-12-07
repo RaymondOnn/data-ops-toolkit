@@ -72,7 +72,7 @@
 
 #         Notes:
 #             Decision: Derived Metrics.
-#             By calculating the percentage post-init, we ensure data consumers get
+#             By calculating the percentage post-init, we verify data consumers get
 #             a consistent summary without needing to perform calculations manually.
 #         """
 #         if self.matched_rows + self.mismatched_rows > 0:

@@ -2,7 +2,7 @@
 #
 # Enables tracking visited directories in a stack:
 # - Normal `cd` pushes to the stack.
-# - Run `s` to display the numbered history stack.
+# - Run `s` to show the numbered history stack.
 # - Run `s <num>` to jump directly to any stack item.
 # - Run `b` to jump back to the previous directory in the stack.
 

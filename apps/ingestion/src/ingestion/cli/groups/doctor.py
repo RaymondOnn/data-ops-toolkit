@@ -84,7 +84,7 @@ def doctor_fs():
 
     Decision: Separation of Concerns.
     Delegates storage-specific diagnostics to the Doctor class to
-    ensure that CLI logic doesn't become brittle if the underlying
+    verify that CLI logic doesn't become brittle if the underlying
     disk-checking logic needs to evolve.
     """
     doctor = _get_doctor()

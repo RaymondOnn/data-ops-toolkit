@@ -72,7 +72,7 @@ class TestClickHouseService:
         THEN close() should call client.close() and clear the cached property
         WHEN close() is called
         """
-        # Access client once to ensure it's cached
+        # Access client once to verify it's cached
         _ = ch_service.client
         assert "client" in ch_service.__dict__
 

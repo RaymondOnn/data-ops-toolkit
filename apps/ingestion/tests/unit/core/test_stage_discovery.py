@@ -3,7 +3,7 @@ from ingestion.core.activities.types import ActivityConfig  # noqa: F401
 
 
 def test_stage_registry():
-    """Ensure ActivityRegistry registers and resolves stage classes using .get() and .register()."""
+    """Verify ActivityRegistry registers and resolves stage classes using .get() and .register()."""
     start_cls = Activity.get("start")
     assert start_cls is not None
     assert "start" in Activity.registered_stages()
@@ -13,7 +13,7 @@ def test_stage_registry():
 
 
 def test_stage_registry_decorator():
-    """Ensure ActivityRegistry.register() acts as decorator."""
+    """Verify ActivityRegistry.register() acts as decorator."""
 
     @Activity.register("custom_dummy")
     class DummyStage:

@@ -38,7 +38,7 @@ class NetworkDoctor:
         auto_fix: bool = False,
     ):
         """
-        Initialize the NetworkDoctor.
+        Start the NetworkDoctor.
 
         Args:
             target_host: Target service hostname or IP.

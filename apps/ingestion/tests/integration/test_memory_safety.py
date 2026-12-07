@@ -61,7 +61,7 @@ def test_streaming_memory_safety_limit(runtime, tmp_path):
     assert completed is True, "Pipeline failed or OOM'd during large stream"
 
     task = Task.from_path(task_path, runtime.exec_ctx)
-    # Ensure the manifest captured the full 5M rows
+    # Verify the manifest captured the full 5M rows
     assert task.manifest.extract.rows_processed == 5_000_000
 
     # Check that output files exist in the vault

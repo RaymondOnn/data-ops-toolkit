@@ -8,9 +8,9 @@ def merge_schemas(
     if not schemas:
         return {}
 
-    # Create empty DataFrames to utilize Polars relaxed diagonal concatenation for schema merging
+    # Create empty DataFrames to use Polars relaxed diagonal concatenation for schema merging
     empty_dfs = [pl.DataFrame(schema=s) for s in schemas]
     merged_schema = pl.concat(empty_dfs, how="diagonal_relaxed").schema
 
-    # Explicitly ensure returning dict[str, pl.DataType]
+    # Explicitly verify returning dict[str, pl.DataType]
     return dict(merged_schema)

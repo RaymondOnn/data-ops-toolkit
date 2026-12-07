@@ -17,7 +17,7 @@ def create_all_checks(
     """Create all diagnostic checks."""
     from network.core.pipeline import CheckDefinition
 
-    # Initialize checks with shared context
+    # Start checks with shared context
     checks = []
 
     # System checks

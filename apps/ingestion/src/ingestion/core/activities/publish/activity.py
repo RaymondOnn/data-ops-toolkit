@@ -43,7 +43,7 @@ class PublishActivity(Activity[PublishConfig]):
         workspace: "TaskWorkspace",
         manifest: "TaskManifest",
     ) -> None:
-        """Initialize sink and verify staging artifact exists.
+        """Start sink and verify staging artifact exists.
 
         Args:
             task (Task): The current task instance being executed.
@@ -90,7 +90,7 @@ class PublishActivity(Activity[PublishConfig]):
             Exception: Propagates any underlying database or promotion errors.
 
         Notes:
-            - We use the `loader.promote` method to ensure that the data swap
+            - We use the `loader.promote` method to verify that the data swap
               is handled according to the specific sink's best practices
               (e.g., partition exchange, atomic renames, or transactional deletes).
         """

@@ -1,15 +1,13 @@
 from collections.abc import Generator
 from typing import TYPE_CHECKING, Any
 
+from ingestion.services.health.monitor.breakers import breaker_for
+from ingestion.services.health.monitor.monitor import get_service_monitor
 from metaclasses.registry import ClassRegistry
 from resilience.circuit_breaker.base import BreakerState
 
-from ingestion.services.health.monitor.breakers import breaker_for
-from ingestion.services.health.monitor.monitor import get_service_monitor
-
 if TYPE_CHECKING:
     import polars as pl
-
     from ingestion.services.contracts import Archive, Sink, Source
 
     # During type checking, Service pretends to inherit all protocols

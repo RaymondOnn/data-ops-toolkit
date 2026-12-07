@@ -37,5 +37,5 @@ def test_eventbus_wait_timeout_clears_event():
     signaled = bus.wait(timeout=0.01)
 
     assert signaled is False
-    # Ensure subsequent wait behaves cleanly without leftover flags
+    # Verify subsequent wait behaves cleanly without leftover flags
     assert bus.wait(timeout=0.01) is False

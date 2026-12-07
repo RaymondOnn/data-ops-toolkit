@@ -34,7 +34,7 @@ class OperationalDigestService:
         recipients: str | list[str],
         sender_email: str | None = None,
     ) -> None:
-        """Initialize the digest service with repository and email configuration.
+        """Start the digest service with repository and email configuration.
 
         Args:
             repo: Metastore instance.

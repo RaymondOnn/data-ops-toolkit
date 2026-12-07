@@ -20,7 +20,7 @@ class SQLQueue(PriorityQueue):
         table_name: str = "task_queue",
         auto_migrate: bool = True,
     ):
-        """Initialize SQL queue with PostgresClient.
+        """Start SQL queue with PostgresClient.
 
         Args:
             postgres_client: Your existing PostgresClient instance
@@ -83,7 +83,7 @@ class SQLQueue(PriorityQueue):
         elif hasattr(data, "__dataclass_fields__"):
             data = msgspec.to_builtins(data)
 
-        # Ensure we can serialize to JSON
+        # Verify we can serialize to JSON
         try:
             data_json = json.dumps(data)
             metadata_json = json.dumps(metadata or {})

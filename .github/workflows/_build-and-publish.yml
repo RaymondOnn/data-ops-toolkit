@@ -16,7 +16,7 @@
 # Secrets:
 #   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 
-name: Build and Publish PEX
+name: "[Reusable] Build and Publish PEX"
 
 on:
   workflow_call:
@@ -52,8 +52,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Ensure build tools
-        uses: ./.github/actions/ensure-bash-commands
+      - name: Verify build tools
+        uses: ./.github/actions/verify-bash-commands
         with:
           commands: unzip curl rsync jq aws
 

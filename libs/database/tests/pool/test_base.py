@@ -39,7 +39,7 @@ class TestLockPool:
         mock_conn = MagicMock()
         pool = LockPool(connector=lambda: mock_conn)
 
-        # Initialize the connection
+        # Start the connection
         with pool.lease():
             pass
 

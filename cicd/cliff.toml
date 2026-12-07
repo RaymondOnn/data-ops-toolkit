@@ -28,6 +28,6 @@ commit_parsers = [
     { message = ".*", group = "Other Changes" },
 ]
 
-# Ensure git cliff cleanly parses the scopes (the application names)
+# Verify git cliff cleanly parses the scopes (the application names)
 filter_commits = false
 tag_pattern = "v[0-9]*"

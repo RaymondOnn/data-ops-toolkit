@@ -24,7 +24,7 @@
 #     # with a tmp_path workspace
 #     task = Task(task_ref=task_ref, worker_id="worker_1", exec_ctx=exec_ctx)
 
-#     # Ensure manifest doesn't exist initially
+#     # Verify manifest doesn't exist initially
 #     assert not task.workspace.manifest_file.exists()
 
 #     # Execute check_in

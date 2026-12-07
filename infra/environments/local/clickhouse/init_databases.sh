@@ -40,7 +40,7 @@ done
 # This prevents background tasks from conflicting with object creation/replacement.
 echo "🛑 Pausing background refreshes to prevent race conditions..."
 
-# Add this setting to ensure the "Replace" logic has permission to swap tables
+# Add this setting to verify the "Replace" logic has permission to swap tables
 ch_client -q "SET allow_experimental_refreshable_materialized_view = 1"
 
 # Get all refreshable views and run SYSTEM STOP on each

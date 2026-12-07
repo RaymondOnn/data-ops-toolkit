@@ -59,7 +59,7 @@ class Metastore:
     """
 
     def __init__(self, **conn_kwargs: Any) -> None:
-        """Initialize the repository with connection configuration."""
+        """Start the repository with connection configuration."""
         self._connection_kwargs = conn_kwargs
         self._db_service: Any = None
 

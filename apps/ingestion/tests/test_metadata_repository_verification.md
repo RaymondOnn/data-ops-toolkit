@@ -17,7 +17,7 @@ This document outlines the test verification strategy and test scenarios for `Me
 ## 2. Test Verification Scenarios
 
 ### A. Repository Instantiation & Lazy Service Loading
-- **Scenario**: Initialize `repo = Metastore(type="postgres_db", host="localhost", port=5432)`.
+- **Scenario**: Start `repo = Metastore(type="postgres_db", host="localhost", port=5432)`.
 - **Verification**:
   - `_db_service` is `None` upon `__init__`.
   - Accessing `repo.db` triggers `ServiceFactory.get(**connection_kwargs)`.

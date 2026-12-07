@@ -191,7 +191,7 @@ path_print_clean() {
 			continue
 		fi
 
-		# Normalize path and ensure we can access it
+		# Normalize path and verify we can access it
 		p=$(CDPATH= builtin cd -- "$p" &>/dev/null && printf '%s' "$PWD")
 
 		# Path doesn't exist or we can't access it

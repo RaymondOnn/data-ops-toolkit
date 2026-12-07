@@ -42,7 +42,7 @@ def test_manifest_serialization():
 
     assert decoded["job_id"] == "j1"
     assert decoded["status"] == "success"
-    # Ensure optional fields that are None are present as null or absent
+    # Verify optional fields that are None are present as null or absent
     # depending on msgspec config (defaults to present as null for msgspec.Struct)
     assert "extract" in decoded
     assert decoded["extract"] is None

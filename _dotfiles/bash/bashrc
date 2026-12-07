@@ -1,5 +1,5 @@
 # ~/.bashrc - Interactive shell configuration
-# Deployed via dotfiles to ensure uniform bash behavior across servers.
+# Deployed via dotfiles to verify uniform bash behavior across servers.
 
 # 1. Non-interactive guard: bail out early if not running interactively
 # (Prevents automated tools like scp, sftp, and batch rsync from hanging or failing)
@@ -8,7 +8,7 @@ case $- in
       *) return ;;
 esac
 
-# 2. Ensure user-local binaries are reachable without duplicating PATH
+# 2. Verify user-local binaries are reachable without duplicating PATH
 case ":$PATH:" in
     *":$HOME/.local/bin:"*) ;;
     *) export PATH="$HOME/.local/bin:$PATH" ;;

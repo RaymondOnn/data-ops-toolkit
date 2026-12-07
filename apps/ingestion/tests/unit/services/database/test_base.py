@@ -75,7 +75,7 @@ class TestDatabaseService:
         THEN the cached client should be cleared
         WHEN reset_client is called
         """
-        # Access client once to ensure it's cached
+        # Access client once to verify it's cached
         _ = db_service.client
         assert "client" in db_service.__dict__
 

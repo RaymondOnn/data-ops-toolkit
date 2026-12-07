@@ -61,7 +61,7 @@ Consolidated list of what's left after the working end-to-end deploy under `act`
 
 ## P3 — Nice to have
 
-- [ ] **Add self-test to `ensure-bash-commands` composite.** After install, verify each command in `${{ inputs.commands }}` is present. Prevents the "empty input → silent success" bug that caused one earlier failure.
+- [ ] **Add self-test to `verify-bash-commands` composite.** After install, verify each command in `${{ inputs.commands }}` is present. Prevents the "empty input → silent success" bug that caused one earlier failure.
 
 - [ ] **Write `docs/INCIDENTS.md`.** Three procedures:
   - Undo a commit (`undo-commit.yml` with `pr_number`)
@@ -86,7 +86,7 @@ Consolidated list of what's left after the working end-to-end deploy under `act`
 5. Rewrite or delete `rollback.yaml` (30 min)
 6. Write `infra-terraform.yml` (30 min)
 7. Create `infra/bootstrap/` (1–2 hours)
-8. Add self-test to `ensure-bash-commands` (5 min)
+8. Add self-test to `verify-bash-commands` (5 min)
 9. Update docs (README, INCIDENTS, ROLLOUT) when code is stable
 
 ## Known gaps (documented, not planned)

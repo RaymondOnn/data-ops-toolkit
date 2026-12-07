@@ -56,8 +56,11 @@ class LocalSecretProvider(SecretProvider):
     def set_secret(self, secret_id: str, value: Any) -> None:
         self._encode_secret_references[secret_id] = str(value)
         if self.path:
-            with self.path.open("w") as f:
-                json.dump(self._encode_secret_references, f, indent=4)
+            with self.path.open("w"):
+                if isinstance(value, dict):
+                    json.dumps(value)
+                else:
+                    str(value)
 
 
 @SecretProvider.register("secure_file")

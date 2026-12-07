@@ -30,7 +30,7 @@ def iter_pages(
     """Yield one payload per page until pagination ends or the body is exhausted.
 
     Pagination cursor state is driven by the payload when it is a dict/list;
-    non-structured payloads (bytes, str) terminate pagination after one page.
+    non-structured payloads (bytes, str) stop pagination after one page.
     """
     _hooks = hooks or NoOpHooks()
     req: Request | None = first

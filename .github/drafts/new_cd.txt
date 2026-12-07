@@ -101,7 +101,7 @@ jobs:
             LIVE_SYMLINK="$APP_ROOT/live"
             TEMP_SYMLINK="$APP_ROOT/live_tmp"
 
-            # 1. Ensure directory structure exists on target server
+            # 1. Verify directory structure exists on target server
             ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} "mkdir -p $VERSION_DIR"
 
             # 2. Rsync code into isolated version directory
@@ -192,7 +192,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
 
-      - name: Ensure Release PR Exists
+      - name: Verify Release PR Exists
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -391,7 +391,7 @@ tag_pattern = "v[0-9]*"
 Shifting to a long-lived Release Pull Request opens up advanced infrastructure automation patterns that are impossible when running deployments directly from commits or tags.
 • The Live Queue Manifesto (Dynamic Checklists):
 Every time a developer merges code to main, a background workflow can run a quick git diff between main and release/production.
-It can then automatically overwrite the description body of the Release PR to display a live checklist showing exactly which applications have unreleased changes (e.g., [ ] apps/app_one (3 commits waiting)).
+It can then automatically overwrite the description body of the Release PR to show a live checklist showing exactly which applications have unreleased changes (e.g., [ ] apps/app_one (3 commits waiting)).
 Developers can see precisely what they are about to deploy at a single glance.
 • Auto-Labeling Bots:
 Instead of relying on human developers to click through the GitHub UI and manually check labels, you can write a short automation rule that scans incoming commit messages or folder paths.

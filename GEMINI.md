@@ -32,7 +32,7 @@ This document defines the architectural guardrails, coding standards, and monore
 ### Design Guardrails
 
 - **Atomic Operations**: State transitions must be atomic (e.g., write a temporary file, then use `fs.mv` to copy it to the final path).
-- **Content-Addressable Storage (CAS)**: Use the `CASArchiveMixin` for long-term archiving to ensure deduplication via SHA-256 hashes.
+- **Content-Addressable Storage (CAS)**: Use the `CASArchiveMixin` for long-term archiving to verify deduplication via SHA-256 hashes.
 - **Observer Pattern**: Prefer observers over hard-coded side effects in the core engine (e.g., `self.drive_engine` logic).
 - **Guard Clauses**: Use early returns or early raises to reduce nesting.
 
@@ -43,13 +43,13 @@ Define explicit, verifiable agreements at module, class, and function boundaries
 #### 1. Contract Mechanisms
 
 - **Static Contracts (Default):** Make illegal states unrepresentable using `NewType`, `@dataclass(frozen=True)`, consumer-owned `Protocol` classes, and exhaustive `match/case` state machines with `assert_never`.
-- **Runtime Contracts (Boundaries Only):** Use `icontract` (`@require`, `@ensure`, `@invariant`) or `__post_init__` validation at public module entry points, state transitions, and external I/O boundaries.
+- **Runtime Contracts (Boundaries Only):** Use `icontract` (`@require`, `@verify`, `@invariant`) or `__post_init__` validation at public module entry points, state transitions, and external I/O boundaries.
 - **No Bare Asserts:** Never use bare `assert` statements for runtime contract enforcement because `python -O` strips them.
 
 #### 2. Contract Categories
 
 - **Preconditions (`@icontract.require`):** Validate boundary inputs before execution (e.g., non-empty `RunId`, required `pl.LazyFrame` schema columns, valid `UPath` schemes).
-- **Postconditions (`@icontract.ensure`):** Guarantee output properties (e.g., atomic target `UPath` exists, output `LazyFrame` contains expected columns).
+- **Postconditions (`@icontract.verify`):** Guarantee output properties (e.g., atomic target `UPath` exists, output `LazyFrame` contains expected columns).
 - **Invariants (`__post_init__` / `@icontract.invariant`):** Enforce structural truths that must always hold (e.g., `clean_rows + quarantined_rows == total_rows`, `start_ts <= end_ts`, acyclic imports via `import-linter`).
 
 #### 3. Selective Enforcement Rule
@@ -102,12 +102,12 @@ See §5.3 (Contract Verification & Testing) for contract fuzzing, violation test
 
 ### Paths & Time
 
-- **UPath**: Do not use `os.path` or `pathlib.Path` for data paths. Use `upath.UPath` to ensure compatibility with `s3://` and local paths.
+- **UPath**: Do not use `os.path` or `pathlib.Path` for data paths. Use `upath.UPath` to verify compatibility with `s3://` and local paths.
 - **UTC Only**: All timestamps must be UTC. Use `libs.utils.dates.current_timestamp()`.
 
 ### Concurrency
 
-- When you use Ray, ensure tasks are idempotently retryable.
+- When you use Ray, verify tasks are idempotently retryable.
 - Handle "Zombie" tasks by verifying if the `run_id` directory still exists in `active/` when the Ray worker is dead.
 
 ## 5. Testing, Reliability & Design by Contract Standards
@@ -146,7 +146,7 @@ Test code quality is as critical as production code quality. Do not rely solely 
 - **Contract Fuzzing:** Pair `Hypothesis` property tests with `icontract` / `deal` postconditions so randomized inputs automatically verify invariants. The contract becomes the assertion; Hypothesis generates the inputs.
 - **Symbolic Checking:** For critical modules, run Hypothesis with the CrossHair backend (`@settings(backend="crosshair")`) to explore execution paths symbolically in addition to random sampling.
 - **Violation Tests:** Write explicit `GIVEN-WHEN-THEN` tests asserting that invalid boundary inputs raise `icontract.ViolationError` (or `deal.ViolationError` / `ValueError` where applicable). A contract without a violation test is an untested contract.
-- **Invariant Coverage:** For every `@invariant` and `@ensure` clause, confirm at least one test observes the property after the call — otherwise the contract silently passes without verification.
+- **Invariant Coverage:** For every `@invariant` and `@verify` clause, confirm at least one test observes the property after the call — otherwise the contract silently passes without verification.
 
 ### 5.4 Mutation Testing Guardrails
 

@@ -65,7 +65,7 @@ def test_zombie_resurrection_on_worker_death(runtime, tmp_path):
     task = Task.from_path(task_path, runtime.exec_ctx)
     assert task.manifest.status == ExecutionStatus.PENDING
 
-    # 6. Final Drive: Ensure it can be picked up again
+    # 6. Final Drive: Verify it can be picked up again
     runtime.orchestrator._drive_engine()
     new_active_tasks = runtime.orchestrator.tasks.active_tasks
     assert len(new_active_tasks) == 1, "Task failed to re-dispatch after resurrection"

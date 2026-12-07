@@ -69,7 +69,7 @@ def mock_task(exec_ctx, tmp_path):
     task.workspace.path.mkdir(parents=True)
     task.exec_ctx = exec_ctx
 
-    # Initialize manifest mock with basic attributes
+    # Start manifest mock with basic attributes
     task.manifest = MagicMock()
     task.manifest.bitmask = 0
     return task

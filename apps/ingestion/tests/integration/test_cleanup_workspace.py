@@ -23,7 +23,7 @@ def test_janitor_purges_expired_tasks(runtime, tmp_path):
     future_time = time.time() + (48 * 3600)  # 48 hours in the future
 
     with patch("time.time", return_value=future_time):
-        # 3. Drive engine to ensure state is flushed
+        # 3. Drive engine to verify state is flushed
         runtime.orchestrator._drive_engine()
 
         # 4. Trigger the Janitor's cleanup sweep
