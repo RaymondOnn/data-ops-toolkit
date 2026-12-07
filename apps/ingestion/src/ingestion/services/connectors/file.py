@@ -14,13 +14,12 @@ from file import (
     filter_files,
     get_file_ext,
 )
-from loguru import logger
-from msgspec import Struct, field
-from utils.dict import find_keys_by_pattern, set_nested_key
-
 from ingestion.services.base import Service
 from ingestion.services.contracts import Archive, Sink, Source
 from ingestion.utils.exceptions import TryAgainLater
+from loguru import logger
+from msgspec import Struct, field
+from utils.dict import find_keys_by_pattern, set_nested_key
 
 LOG = logger
 MIN_BLOCK = 50 * 1024 * 1024  # 50MB
@@ -353,7 +352,6 @@ class FileSource(FileService, Source):
         sized = [(f, _size_of(f)) for f in files]
         sized.sort(key=lambda x: x[1], reverse=True)
 
-        # Initialize buckets
         buckets = [WorkerBucket() for _ in range(num_workers)]
 
         # Assign each file to the least loaded worker
@@ -510,7 +508,7 @@ class FileSink(FileService, Sink):
             # 3. Destination Preparation & Target Cleanup (Atomic Overwrite)
             if self._call(self.connector.exists, resolved_target):
                 LOG.info(
-                    f"Target destination exists. Cleaning destination location prior to swap: {resolved_target}"
+                    f"Target destination exists. Cleaning destination location before swap: {resolved_target}"
                 )
                 self._call(self.connector.rm, resolved_target, recursive=True)
 

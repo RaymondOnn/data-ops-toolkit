@@ -31,14 +31,14 @@ class TaskCache:
         LOG.info(f"INFO:TaskCache initialised. Cache Location: {self.client.directory}")
 
     def _sanitize_key(self, key: str) -> str:
-        """Ensure key has exactly one leading prefix segment."""
+        """Verify key has exactly one leading prefix segment."""
         prefix = self.prefix
 
         # Strip all leading duplicates of the prefix
         while key.startswith(prefix + prefix.rstrip(":")):
             key = key[len(prefix) :]
 
-        # Ensure exactly one prefix
+        # Verify exactly one prefix
         if not key.startswith(prefix):
             key = f"{prefix}{key}"
 

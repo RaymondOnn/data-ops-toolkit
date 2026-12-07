@@ -136,7 +136,7 @@ class TaskWorkspace:
         return base_path
 
     def get_partition_dir(self, step_id: str, partition_date: str) -> Path:
-        """Helper to retrieve and ensure a clean sub-partition directory."""
+        """Helper to retrieve and verify a clean sub-partition directory."""
         p_dir = self.get_data_path(step_id, partition_date=partition_date)
         p_dir.mkdir(parents=True, exist_ok=True)
         return p_dir

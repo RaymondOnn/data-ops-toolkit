@@ -69,7 +69,7 @@ class TaskManager:
     Decision: Centralized Resource Awareness.
     The TaskManager combines logical admission control (AdmissionPolicy),
     hardware resource management (Compute), and external health (Registry)
-    to ensure tasks are only dispatched when the environment is ready.
+    to verify tasks are only dispatched when the environment is ready.
     """
 
     def __init__(
@@ -102,7 +102,7 @@ class TaskManager:
         self.exec_ctx.active_path.mkdir(parents=True, exist_ok=True)
         self.exec_ctx.data_path.mkdir(parents=True, exist_ok=True)
 
-        # 2. Initialize the Global Registry (Diskcache)
+        # 2. Start the Global Registry (Diskcache)
         # This ensures the shared cache path exists for all Ray workers
         self.service_monitor = get_service_monitor(health_dir=self.exec_ctx.health_path)
         self.queue = TaskQueue(self.exec_ctx.task_queue_config)
@@ -127,7 +127,7 @@ class TaskManager:
             # If the context is not serializable, we cannot proceed with Ray workers.
             # Log the error and raise an exception to prevent silent failures.
             LOG.error(
-                "Failed to initialize Ray workers due to unserializable context",
+                "Failed to start Ray workers due to unserializable context",
                 error=str(e),
             )
             raise TypeError(f"ExecutionContext is not serializable: {e}") from e
@@ -226,7 +226,7 @@ class TaskManager:
         """Main dispatch loop: reconciles resource status and spawns workers.
 
         Notes:
-        - Higher priority on stages that reduce disk usage to ensure the
+        - Higher priority on stages that reduce disk usage to verify the
         system clears its local disk backlog before ingesting more data.
         """
 

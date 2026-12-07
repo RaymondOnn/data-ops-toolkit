@@ -33,7 +33,7 @@ def test_task_ref_from_str_success():
 
 def test_task_ref_from_str_malformed():
     """
-    GIVEN a string with incorrect number of parts
+    GIVEN a string with wrong number of parts
     WHEN TaskRef.from_key is called
     THEN it should raise a ValueError
     """

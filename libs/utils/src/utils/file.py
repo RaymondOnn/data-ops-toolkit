@@ -67,7 +67,7 @@ def atomic_save(
     if not overwrite and dest.exists():
         raise FileExistsError(f"Target file already exists: '{dest}'")
 
-    # Ensure parent directory exists
+    # Verify parent directory exists
     dest.parent.mkdir(parents=True, exist_ok=True)
 
     # Prepare open() kwargs
@@ -89,7 +89,7 @@ def atomic_save(
         with tmp_path.open(**open_kwargs) as f:
             yield f
 
-            # Ensure all data is written to the OS buffer
+            # Verify all data is written to the OS buffer
             f.flush()
 
             # Force OS buffer to disk (if supported)

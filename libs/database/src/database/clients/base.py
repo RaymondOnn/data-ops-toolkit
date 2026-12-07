@@ -33,7 +33,7 @@ class DBClient(
             **config: Driver-specific configuration parameters.
 
         Notes:
-        - We initialize a threading Lock here because clients are often shared
+        - We start a threading Lock here because clients are often shared
         singletons within a process. This prevents race conditions during
         lazy connection initialization, especially in multi-threaded
         environments or when used alongside Ray.
@@ -130,7 +130,7 @@ class DBClient(
         """
         if self._pool:
             self._pool.close_all()
-        # Connection will re-initialize lazily on next lease
+        # Connection will re-start lazily on next lease
 
     @abstractmethod
     def command(self, sql: str, params: Any = None) -> None:

@@ -17,7 +17,7 @@ class LocalClient(FileSystemClient):
     """
 
     def __init__(self, url: str, **options: Any) -> None:
-        """Initialize Local client matching the factory signature."""
+        """Start Local client matching the factory signature."""
         super().__init__(url, **options)
 
     @property

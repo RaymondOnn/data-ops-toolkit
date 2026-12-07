@@ -63,7 +63,7 @@ def apply_global_options(
         ray_mode: Mode string for the Ray initialization logic.
 
     Decision: Centralized Injection.
-    By hosting the global options here, we ensure that every command suite
+    By hosting the global options here, we verify that every command suite
     automatically inherits the same configuration behavior and state logic,
     maintaining a consistent developer experience across the CLI.
     """

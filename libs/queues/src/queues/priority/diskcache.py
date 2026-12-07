@@ -34,7 +34,7 @@ class DiskcacheQueue(PriorityQueue):
         directory: Path,
         timeout: int = 5,
     ):
-        """Initialize the priority queue.
+        """Start the priority queue.
 
         Args:
             directory: Directory for queue data

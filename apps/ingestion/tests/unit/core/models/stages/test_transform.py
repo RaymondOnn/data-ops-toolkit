@@ -133,7 +133,7 @@ def test_transform_execute_invalid_type(transform_stage, mock_transform_task):
     """
     mock_transform_task.context.transform.transform_type = ""
 
-    # Ensure data exists so it doesn't skip
+    # Verify data exists so it doesn't skip
     extract_dir = mock_transform_task.workspace.path / ActivityType.EXTRACT.value
     extract_dir.mkdir(parents=True)
     (extract_dir / "part_000.parquet").write_text("data")

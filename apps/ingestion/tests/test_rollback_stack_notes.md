@@ -36,7 +36,7 @@ This document lists test scenarios to verify for `RollbackRequired` stack-based 
 
 ### 3. State Persistence & Crash Recovery
 - **Verification**:
-  - Ensure `rollback_stack` is correctly serialized to disk in `manifest.json` (`TaskManifest`).
+  - Verify `rollback_stack` is correctly serialized to disk in `manifest.json` (`TaskManifest`).
   - Verify that when `TaskManifest.from_path()` or `TaskMetadata` re-initializes after orchestrator restart, `rollback_stack` is intact.
 
 ### 4. Safety Bounds (Max Depth & Infinite Loop Safeguards)

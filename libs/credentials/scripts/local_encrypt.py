@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from credentials.provider import encrypt_local_secret
+from credentials.provider.provider import encrypt_local_secret
 
 # 1. Generate a Key (Save this in your MASTER_KEY env var)
 # from cryptography.fernet import Fernet

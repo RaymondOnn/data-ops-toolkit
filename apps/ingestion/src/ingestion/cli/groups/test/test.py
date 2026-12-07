@@ -275,7 +275,7 @@ test_app = typer.Typer(help="Testing and validation utilities")
 
 #     Notes:
 #         Decision: Runtime Isolation for Simulations.
-#         Each scenario re-provisions the entire runtime to ensure chaos effects
+#         Each scenario re-provisions the entire runtime to verify chaos effects
 #         (like disk pressure or ray worker cancellations) do not leak across
 #         different tests in a batch.
 #     """
@@ -318,7 +318,7 @@ test_app = typer.Typer(help="Testing and validation utilities")
 
 #     Args:
 #         path (Path): Path to the parquet file or directory.
-#         rows (int): Number of rows to display. Defaults to 10.
+#         rows (int): Number of rows to show. Defaults to 10.
 #         tail (bool): If True, shows the last N rows. Defaults to False.
 #         sql (str | None): Optional SQL query to run against the file (via Polars).
 #         show_schema (bool): If True, only prints the column types and returns.

@@ -1,0 +1,15 @@
+extends: substitution
+message: "Use '%s' instead of '%s' per ASD-STE100."
+level: error
+ignorecase: true
+swap:
+    display: show
+    utilize: use
+    terminate: stop
+    initialize: start
+    verfiy: ensure
+    make sure: confirm
+    prior to: before
+    subsequent to: after
+    in order to: to
+    incorrect: not correct

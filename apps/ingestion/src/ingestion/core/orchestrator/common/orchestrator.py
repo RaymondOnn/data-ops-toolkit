@@ -94,8 +94,8 @@ class Orchestrator:
         LOG.info("Orchestrator initialized")
 
     def _init_services(self) -> None:
-        """Initialize service providers."""
-        # Ensure standard directories and vaults exist
+        """Start service providers."""
+        # Verify standard directories and vaults exist
         for dir_name in ["logs", "FAILED"]:
             (self.exec_ctx.workspace_dir / dir_name).mkdir(parents=True, exist_ok=True)
 

@@ -1,0 +1,6 @@
+# extends: occurrence
+# message: "Keep sentences under 20 words."
+# level: warning
+# scope: sentence
+# max: 20
+# token: \b\w+\b

@@ -16,7 +16,7 @@ class TryAgainLater(Exception):
 
     def __init__(self, reason: str, wait_seconds: int = 30, service_name: str | None = None):
         """
-        Initialize the retry signal.
+        Start the retry signal.
 
         Args:
             reason: The reason for requiring a retry.
@@ -40,7 +40,7 @@ class RollbackRequired(Exception):
 
     def __init__(self, target_step_id: str, reason: str):
         """
-        Initialize the rollback signal.
+        Start the rollback signal.
 
         Args:
             target_step_id: The ID of the step to rollback to.
@@ -79,7 +79,11 @@ class OutOfDiskSpace(Exception):
 
 class ServiceUnavailable(Exception):
     def __init__(self, reason: str, service_name: str, wait_seconds: int = 300):
-        self.reason, self.service_name, self.wait_seconds = reason, service_name, wait_seconds
+        self.reason, self.service_name, self.wait_seconds = (
+            reason,
+            service_name,
+            wait_seconds,
+        )
         super().__init__(reason)
 
 

@@ -17,7 +17,7 @@ arrow_stream = pw.debug.table_to_arrow_stream(raw_stream)
 # ==========================================
 # 2. PRE-PROCESSOR (LakeSail)
 # ==========================================
-# Initialize LakeSail locally with a local Iceberg file catalog
+# Start LakeSail locally with a local Iceberg file catalog
 spark = (
     SparkSession.builder.appName("EmbeddedLakehouse")
     .config("spark.sql.catalog.local_iceberg", "org.apache.iceberg.spark.SparkCatalog")

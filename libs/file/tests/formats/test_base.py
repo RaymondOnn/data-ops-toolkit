@@ -40,7 +40,7 @@ class TestFormatHandler:
     def test_init_with_defaults(self):
         """
         GIVEN no filesystem or storage options are provided
-        THEN it should initialize with a default local filesystem and empty options
+        THEN it should start with a default local filesystem and empty options
         WHEN FormatHandler is instantiated
         """
         with patch("fsspec.filesystem") as mock_fsspec:
@@ -53,7 +53,7 @@ class TestFormatHandler:
     def test_init_with_custom_fs_and_options(self, mock_fs):
         """
         GIVEN a custom filesystem and storage options
-        THEN it should initialize with the provided values
+        THEN it should start with the provided values
         WHEN FormatHandler is instantiated
         """
         custom_options = {"key": "value"}

@@ -29,7 +29,7 @@ def test_statestore_flushes_manifest_to_db(runtime, tmp_path, mock_db_client):
     with patch.object(runtime.orchestrator.state_store, "db") as mock_db:
         mock_db.client = mock_db_client
 
-        # First, ensure the StateStore re-reads the disk
+        # First, verify the StateStore re-reads the disk
         runtime.orchestrator.state_store.sync_from_folder(task.workspace.path)
         # Then, flush the local stream to the "database"
         runtime.orchestrator.state_store.flush()

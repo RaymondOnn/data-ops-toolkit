@@ -11,7 +11,7 @@ class TestServiceFactory:
 
     @pytest.fixture(autouse=True)
     def cleanup_factory(self):
-        """Ensure the factory registries are clean before each test."""
+        """Verify the factory registries are clean before each test."""
         ServiceFactory._SERVICES.clear()
         ServiceFactory._INSTANCES.clear()
         ServiceFactory._provider = None

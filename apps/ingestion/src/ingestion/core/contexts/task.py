@@ -59,7 +59,7 @@ class TaskContext(Struct, kw_only=True):
 
     def __post_init__(self) -> None:
         """Validates and normalizes execution boundaries after initialization."""
-        # 0. Ensure pipeline has steps defined
+        # 0. Verify pipeline has steps defined
         # if not self.steps:
         #     raise ValueError(
         #         f"TaskContext for dataset '{self.dataset_id}' in job '{self.job_id}' "

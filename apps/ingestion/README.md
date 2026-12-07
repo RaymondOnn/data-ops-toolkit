@@ -144,6 +144,29 @@ python -m ingestion run 2024-05-20 --job-id test-job --dataset orders --from ext
 
 Global flags: `--dry-run`, `--verbose/-v`, `--ray_mode local|cluster`.
 
+## Running tests
+
+Run the full test suite:
+
+```bash
+uv run pytest
+```
+
+Run specific test tiers:
+
+```bash
+# Unit tests
+uv run pytest apps/ingestion/tests/unit/
+
+# Integration and resilience lifecycle tests
+uv run pytest apps/ingestion/tests/integration/
+
+# Property-based Hypothesis tests
+uv run pytest -k "test_dates or test_dict or test_common"
+```
+
+Tests run against local Ray processes and containerized ClickHouse/Floci rather than multi-node clusters or live cloud APIs.
+
 ## Repository layout
 
 [ASSUMPTION — adjust to the real tree]
@@ -158,9 +181,6 @@ Global flags: `--dry-run`, `--verbose/-v`, `--ray_mode local|cluster`.
 | Doc | Description |
 | --- | --- |
 | `DESIGN.md` | Decision records (activity-vs-batch, state, recovery, observability, extensibility) |
-| `ROADMAP.md` | Solution catalog — deferred features and when to reach for each |
-| `docs/architecture.md` | ADRs 001–013 |
-| `docs/component_graph.md` | Component graphs for daemon and trigger modes |
 | `docs/task_lifecycle.md` | Provisioning → execution → telemetry deep dive |
 | `docs/resilience_playbook.md` | Incident response and self-healing configuration |
 | `docs/configuration_guide.md` | Job YAML schema and validation rules |

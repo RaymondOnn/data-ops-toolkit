@@ -277,7 +277,7 @@ class TimeoutMonitor:
 
     def ensure_dataset_timeouts(self, job_id: str, dataset_id: str) -> None:
         """
-        Ensure all stage timeouts are cached for a job/dataset combination.
+        Verify all stage timeouts are cached for a job/dataset combination.
 
         FLOW:
         1. Check if job_id/dataset_id is already cached and all entries are valid
@@ -369,7 +369,7 @@ class TimeoutMonitor:
         if cached is not None:
             return cached
 
-        # Cache miss - ensure dataset timeouts (triggers batched query if needed)
+        # Cache miss - verify dataset timeouts (triggers batched query if needed)
         self.ensure_dataset_timeouts(job_id, dataset_id)
 
         # Now retrieve from cache (should exist after ensure_dataset_timeouts)
@@ -393,7 +393,7 @@ class TimeoutMonitor:
         Calculate total budget = sum of stage timeouts + overhead.
 
         FLOW:
-        1. Ensure dataset timeouts are cached (triggers batched query if needed)
+        1. Verify dataset timeouts are cached (triggers batched query if needed)
         2. Sum all stage timeouts from cache
         3. Return total * 1.2 (20% overhead)
 
@@ -401,7 +401,7 @@ class TimeoutMonitor:
         """
         stages = stages or list(ALL_STAGES)
 
-        # Ensure timeouts are cached (triggers batched query if needed)
+        # Verify timeouts are cached (triggers batched query if needed)
         self.ensure_dataset_timeouts(job_id, dataset_id)
 
         # Sum all stage timeouts from cache

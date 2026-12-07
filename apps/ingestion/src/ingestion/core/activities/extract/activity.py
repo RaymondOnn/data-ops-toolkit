@@ -78,7 +78,7 @@ class ExtractActivity(Activity[ExtractConfig]):
                 f"PRE-FLIGHT: Service {self.config.connection['type']} initialized successfully"
             )
         except Exception:
-            LOG.exception("PRE-FLIGHT: Failed to initialize source")
+            LOG.exception("PRE-FLIGHT: Failed to start source")
             raise
 
     def _execute(

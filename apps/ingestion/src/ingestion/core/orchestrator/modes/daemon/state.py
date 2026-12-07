@@ -26,7 +26,7 @@ class DaemonState:
 
     def __init__(self, hub: StateHub, exec_ctx: ExecutionContext):
         """
-        Initialize the daemon state observer.
+        Start the daemon state observer.
 
         Args:
             hub: The base StateHub instance for state operations.

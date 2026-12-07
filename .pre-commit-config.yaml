@@ -57,9 +57,9 @@ repos:
   #       # Run the specific sub-command for type verification
   #       entry: ty check
   #       language: python
-  #       # Ensure filenames are not appended to 'ty check'
+  #       # Verify filenames are not appended to 'ty check'
   #       pass_filenames: false
-  #       # Ensure ty is available inside this hook's isolated environment
+  #       # Verify ty is available inside this hook's isolated environment
   #       additional_dependencies: ["ty"]
   #       # Explicitly configure files to watch so the hook only triggers when needed
   #       files: |
@@ -68,3 +68,22 @@ repos:
   #             apps/ingestion/src/.*\.py|
   #             libs/.*\.py
   #         )$
+
+
+  - repo: https://github.com/vale-cli/vale
+    rev: v3.29.0  # It is recommended to pin to a specific release tag, not a commit hash
+    hooks:
+      - id: vale
+        name: vale sync
+        pass_filenames: false
+        args: [sync]
+      # - id: vale
+      #   args: [--output=line, --minAlertLevel=error]
+
+  # - repo: local
+  #   hooks:
+  #     - id: vale
+  #       name: Lint documentation (ASD-STE100)
+  #       entry: uv run vale --config=./_vale/vale.ini
+  #       language: system
+  #       types_or: [markdown, python]

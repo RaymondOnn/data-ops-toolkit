@@ -56,8 +56,8 @@ class Executor:
             exec_ctx: The global execution context for environment settings.
 
         Decision: Resource Locality.
-        We re-initialize the ServiceMonitor and Provider within the
-        constructor to ensure that database and secret connections are
+        We re-start the ServiceMonitor and Provider within the
+        constructor to verify that database and secret connections are
         established locally on the Ray worker node, avoiding the
         serialization of active network handles.
         """
@@ -112,7 +112,7 @@ class Executor:
             # 2. Execution Runtime Phase
             LOG.trace("[DISPATCH] execute running", run_id=task_ref.identity.run_id)
 
-            # 1. Instantiate workspace & initialize manifest ONCE
+            # 1. Instantiate workspace & start manifest ONCE
             workspace = TaskWorkspace(
                 identity=task_ref.identity,
                 exec_ctx=self.exec_ctx,
@@ -229,7 +229,7 @@ class Executor:
             timeout_context: Optional timeout context to enforce deadlines on the subprocess.
 
         """
-        # Ensure that the subprocess uses the specified dependency PEX
+        # Verify that the subprocess uses the specified dependency PEX
         # to provide a isolated, reproducible runtime environment for
         # the activity execution.
         env = os.environ.copy()

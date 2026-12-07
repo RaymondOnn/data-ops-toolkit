@@ -144,7 +144,7 @@
 
 #     results = list(final_targets)
 
-#     # Safe fallback checking to ensure manual testing sessions remain quick and operational
+#     # Safe fallback checking to verify manual testing sessions remain quick and operational
 #     if len(results) > 5:
 #         results = analyzer._sample_representative_tranches(results)
 

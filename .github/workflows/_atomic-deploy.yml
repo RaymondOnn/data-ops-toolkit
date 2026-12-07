@@ -7,7 +7,7 @@
 # Caller:
 #   cd.yaml. One app per call. max-parallel: 1 at the caller.
 
-name: Atomic Deploy One App
+name: "[Reusable] Atomic Deploy One App"
 
 on:
   workflow_call:
@@ -35,8 +35,8 @@ jobs:
           sparse-checkout: .github/actions
           sparse-checkout-cone-mode: false
 
-      - name: Ensure deploy tools
-        uses: ./.github/actions/ensure-bash-commands
+      - name: Verify deploy tools
+        uses: ./.github/actions/verify-bash-commands
         with:
           commands: aws rsync jq unzip curl
 

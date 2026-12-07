@@ -59,7 +59,7 @@ def test_circuit_breaker_blocks_and_recovers(runtime, tmp_path):
         ServiceMonitor.clear_breaker("clickhouse_db")
 
         # 6. Drive the engine again: Task should now retry
-        # We need to ensure the task is picked up from BLOCKED and re-queued
+        # We need to verify the task is picked up from BLOCKED and re-queued
         for _ in range(10):
             runtime.orchestrator._drive_engine()
             runtime.orchestrator.process_task_events()
@@ -71,7 +71,7 @@ def test_circuit_breaker_blocks_and_recovers(runtime, tmp_path):
         assert ".blocked" not in [f.name for f in task.workspace.path.iterdir()]
         assert ServiceMonitor.is_blocked("clickhouse_db") is False
 
-        # Ensure it eventually completes (mocking the rest of the pipeline)
+        # Verify it eventually completes (mocking the rest of the pipeline)
         # For this test, we just need to see it unblock and re-enter the queue
         # A full happy path test covers the rest.
         assert task.manifest.retry_count == 1
