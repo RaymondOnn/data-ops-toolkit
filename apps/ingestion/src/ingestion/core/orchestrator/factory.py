@@ -7,7 +7,7 @@ from ingestion.core.orchestrator.common import (
     TaskManager,
 )
 from ingestion.core.orchestrator.common.task.timeout import TimeoutMonitor
-from ingestion.services.factory import ServiceFactory
+from ingestion.services.connectors.factory import ServiceFactory
 from ingestion.services.metastore.base import Metastore
 from ingestion.utils.constants import CACHE_TASK_NAMESPACE
 

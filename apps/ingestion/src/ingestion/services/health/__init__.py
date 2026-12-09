@@ -1,4 +1,3 @@
-from .monitor.monitor import ServiceMonitor, get_service_monitor
 from .system import (
     BlockedResource,
     BlockedState,
@@ -15,10 +14,8 @@ __all__ = [
     "BlockedState",
     "DegradedState",
     "HealthyState",
-    "ServiceMonitor",
     "SystemHealth",
     "SystemHealthState",
     "SystemMonitor",
     "evaluate_system_health",
-    "get_service_monitor",
 ]

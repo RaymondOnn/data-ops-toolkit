@@ -27,7 +27,7 @@ from ingestion.core.activities.quarantine import (
 from ingestion.core.activities.types import ActivityType
 from ingestion.core.activities.utils import merge_schemas
 from ingestion.extras.checkpoints import CheckpointCursor, encode_value
-from ingestion.services.factory import ServiceFactory
+from ingestion.services.connectors.factory import ServiceFactory
 from ingestion.services.metastore.checkpoint import CheckpointStoreReader
 from ingestion.services.metastore.quarantine import QuarantineStoreWriter
 
@@ -372,7 +372,7 @@ class ExtractActivity(Activity[ExtractConfig]):
             partition_date=p_date,
             job_id=ctx.job_id,
             workspace=str(ctx.workspace_dir),
-            monitor_params={"health_dir": str(workspace.exec_ctx.health_path)},
+            monitor_params={"snapshot_dir": str(workspace.exec_ctx.health_path)},
             sql_context=self.config.sql_context,
             columns=self.config.columns,
             batch_size=self.config.batch_size,

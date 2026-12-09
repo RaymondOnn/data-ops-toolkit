@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Any
 
 import polars as pl
+from ingestion.services.connectors.factory import ServiceFactory
 from ingestion.services.database import DatabaseService
-from ingestion.services.factory import ServiceFactory
 from loguru import logger
 
 LOG = logger

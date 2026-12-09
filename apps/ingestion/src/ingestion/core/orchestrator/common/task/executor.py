@@ -29,8 +29,8 @@ from ingestion.core.orchestrator.common.task.types import (
     TaskRef,
     TaskResult,
 )
-from ingestion.services.factory import ServiceFactory
-from ingestion.services.health.monitor.monitor import get_service_monitor
+from ingestion.services.connectors.factory import ServiceFactory
+from ingestion.services.health.service.breakers import get_service_breakers
 from ingestion.services.health.system import SystemMonitor
 from ingestion.utils.constants import CACHE_TASK_NAMESPACE
 
@@ -75,7 +75,8 @@ class Executor:
         self.current_metadata: TaskMetadata | None = None
         self.system = SystemMonitor(self.exec_ctx.workspace_dir)
 
-        get_service_monitor(health_dir=self.exec_ctx.health_path)
+        # configure_service_breakers(snapshot_dir=self.exec_ctx.health_path)
+        get_service_breakers()
         ServiceFactory.get_provider(self.exec_ctx.provider_config)
         LOG.trace("[DISPATCH] executor ready", worker_id=worker_id)
 
@@ -313,20 +314,8 @@ def process_stage_task(
         executor.execute_stage(cache_key)
         # Success scenario: return updated metadata to the driver
         return TaskResult.ok(executor.current_metadata)
-        # return {
-        #     "run_id": (executor.current_metadata.run_id if executor.current_metadata else None),
-        #     "success": True,
-        #     "error": None,
-        #     "metadata": executor.current_metadata,
-        # }
     except Exception as exc:
         # Failure scenario: pass the error back so the driver can process outcome logic
         return TaskResult.fail(executor.current_metadata, exc=exc)
-        # return {
-        #     "run_id": (executor.current_metadata.run_id if executor.current_metadata else None),
-        #     "success": False,
-        #     "error": runtime_error,
-        #     "metadata": executor.current_metadata,
-        # }
     finally:
         gc.collect()

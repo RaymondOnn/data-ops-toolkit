@@ -8,7 +8,7 @@ from utils.dates import current_timestamp
 from ingestion.core.activities.contracts.activity import Activity, ActivityResult
 from ingestion.core.activities.models import WriteMode
 from ingestion.core.activities.types import ActivityType
-from ingestion.services.factory import ServiceFactory
+from ingestion.services.connectors.factory import ServiceFactory
 from ingestion.utils.exceptions import RollbackRequired
 
 from .config import PublishConfig

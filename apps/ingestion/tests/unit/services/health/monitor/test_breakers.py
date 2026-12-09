@@ -1,124 +1,108 @@
-"""Tests for the per-service DistributedBreaker registry."""
-
-import threading
-from collections.abc import Iterator
-from typing import TYPE_CHECKING
-
 import pytest
-from hypothesis import given, settings
-from hypothesis import strategies as st
-from ingestion.services.health.monitor import breakers
+from ingestion.services.health.service.breakers import (
+    ServiceBreakerRegistry,
+    configure_service_breakers,
+    get_service_breakers,
+    reset_for_testing,
+)
+from resilience.circuit_breaker import BreakerPolicy, CircuitOpen, MemoryBreakerStore
+from resilience.circuit_breaker.base import BreakerState
 
-if TYPE_CHECKING:
-    from resilience.circuit_breaker.distributed import DistributedBreaker
+FAST = BreakerPolicy(failure_threshold=1, cooldown_secs=100, failure_debounce_secs=0)
 
 
 @pytest.fixture(autouse=True)
-def _clear_registry() -> Iterator[None]:
-    """Reset the module registry between tests."""
-    breakers._breakers.clear()
-    breakers._PER_SERVICE.clear()
+def _clean():
+    reset_for_testing()
     yield
-    breakers._breakers.clear()
-    breakers._PER_SERVICE.clear()
+    reset_for_testing()
 
 
-def test_same_name_returns_same_instance() -> None:
-    """GIVEN an empty registry
-    WHEN I ask for clickhouse twice
-    THEN both calls return the same object.
+def failing():
+    raise ConnectionError("down")
+
+
+def test_registry_returns_one_breaker_per_case_insensitive_name():
     """
-    a = breakers.breaker_for("clickhouse")
-    b = breakers.breaker_for("clickhouse")
-    assert a is b
-
-
-def test_different_names_return_distinct_instances() -> None:
-    """GIVEN an empty registry
-    WHEN I ask for clickhouse and postgres
-    THEN the two breakers are distinct.
+    GIVEN a Breakers registry
+    WHEN the same service is requested as 'billing' and 'BILLING'
+    THEN the same breaker instance is returned
     """
-    assert breakers.breaker_for("clickhouse") is not breakers.breaker_for("postgres")
+    registry = ServiceBreakerRegistry(MemoryBreakerStore())
+    assert registry.get_breaker("billing") is registry.get_breaker("BILLING")
 
 
-def test_lookup_is_case_insensitive() -> None:
-    """GIVEN a breaker registered for clickhouse
-    WHEN I query with CLICKHOUSE
-    THEN the same breaker is returned.
+def test_per_service_policy_overrides_default():
     """
-    a = breakers.breaker_for("clickhouse")
-    assert breakers.breaker_for("CLICKHOUSE") is a
-
-
-def test_default_configuration_applied() -> None:
-    """GIVEN no overrides
-    WHEN I build a breaker
-    THEN threshold, timeout, and tracked exceptions match the defaults.
+    GIVEN a registry with a custom policy for 'Billing'
+    WHEN breakers are requested for 'billing' and for an unconfigured service
+    THEN 'billing' gets the custom policy and the other gets the default
     """
-    b = breakers.breaker_for("clickhouse")
-    assert b.failure_limit == 3
-    assert b.timeout == 300
-    assert ConnectionError in b.tracked_exceptions
-    assert TimeoutError in b.tracked_exceptions
+    registry = ServiceBreakerRegistry(MemoryBreakerStore(), policies={"Billing": FAST})
+    assert registry.get_breaker("billing").policy == FAST
+    assert registry.get_breaker("other").policy.failure_threshold == 3
 
 
-def test_configure_overrides_threshold_for_one_service() -> None:
-    """GIVEN an override for postgres only
-    WHEN I build both breakers
-    THEN only postgres uses the override.
+def test_tracked_exceptions_trip_only_the_failing_service():
     """
-    breakers.configure("postgres", failure_threshold=5)
-    assert breakers.breaker_for("postgres").failure_limit == 5
-    assert breakers.breaker_for("clickhouse").failure_limit == 3
-
-
-def test_configure_after_construction_has_no_effect() -> None:
-    """GIVEN a breaker already built with defaults
-    WHEN I then call configure
-    THEN the existing breaker keeps its original threshold.
+    GIVEN a strict policy for 'billing' and the default policy for 'other'
+    WHEN each service has one tracked failure
+    THEN 'billing' rejects its next call without running it, and 'other' is unaffected
     """
-    b = breakers.breaker_for("clickhouse")
-    breakers.configure("clickhouse", failure_threshold=10)
-    assert b.failure_limit == 3
-    assert breakers.breaker_for("clickhouse") is b
+    registry = ServiceBreakerRegistry(MemoryBreakerStore(), policies={"billing": FAST})
+    with pytest.raises(ConnectionError):
+        registry.get_breaker("billing").call(failing)
+    with pytest.raises(CircuitOpen):
+        registry.get_breaker("billing").call(failing)
+    with pytest.raises(ConnectionError):
+        registry.get_breaker("other").call(failing)  # still CLOSED (threshold 3)
 
 
-@settings(max_examples=50, deadline=None)
-@given(
-    name=st.text(
-        min_size=1,
-        max_size=15,
-        alphabet=st.characters(whitelist_categories=("L", "N")),
-    ),
-    threshold=st.integers(min_value=1, max_value=10),
-)
-def test_configure_then_build_uses_override(name: str, threshold: int) -> None:
-    """GIVEN a per-service override
-    WHEN I build the breaker
-    THEN its threshold equals the override.
+def test_reset_closes_an_open_circuit():
     """
-    breakers._breakers.clear()
-    breakers._PER_SERVICE.clear()
-    breakers.configure(name, failure_threshold=threshold)
-    assert breakers.breaker_for(name).failure_limit == threshold
-
-
-def test_concurrent_lookups_yield_one_instance() -> None:
-    """GIVEN ten threads racing to build the clickhouse breaker
-    WHEN all lookups finish
-    THEN exactly one instance was created.
+    GIVEN a tripped circuit for 'billing'
+    WHEN the registry resets 'Billing' (e.g. after a passing health probe)
+    THEN the next call is allowed through instead of raising CircuitOpen
     """
-    results: list[DistributedBreaker] = []
-    lock = threading.Lock()
+    registry = ServiceBreakerRegistry(MemoryBreakerStore(), policies={"billing": FAST})
+    with pytest.raises(ConnectionError):
+        registry.get_breaker("billing").call(failing)
+    registry.reset_breaker("Billing")
+    assert registry.get_breaker("billing").call(lambda: "ok") == "ok"
 
-    def worker() -> None:
-        b = breakers.breaker_for("clickhouse")
-        with lock:
-            results.append(b)
 
-    threads = [threading.Thread(target=worker) for _ in range(10)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    assert len({id(b) for b in results}) == 1
+def test_get_service_breakers_requires_configuration():
+    """
+    GIVEN a process where configure_service_breakers has not been called
+    WHEN get_service_breakers is called
+    THEN a clear RuntimeError is raised
+    """
+    with pytest.raises(RuntimeError, match="configure_service_breakers"):
+        get_service_breakers()
+
+
+def test_configure_service_breakers_is_idempotent_and_rejects_a_different_directory(
+    tmp_path,
+):
+    """
+    GIVEN a process already configured for one health directory
+    WHEN configure_service_breakers is called again with the same directory, then a different one
+    THEN the same registry is returned, then ValueError is raised
+    """
+    first = configure_service_breakers(tmp_path)
+    assert configure_service_breakers(tmp_path) is first and get_service_breakers() is first
+    with pytest.raises(ValueError):
+        configure_service_breakers(tmp_path / "elsewhere")
+
+
+def test_workers_in_one_process_share_state_through_the_store(tmp_path):
+    """
+    GIVEN a configured process and a service that trips its circuit
+    WHEN the circuit state is read from the shared store
+    THEN it is OPEN, as another component on the same store would see
+    """
+    registry = configure_service_breakers(tmp_path)
+    registry._policies["db"] = FAST  # one-failure policy for this test only
+    with pytest.raises(ConnectionError):
+        registry.get_breaker("db").call(failing)
+    assert registry._store.get("db").state is BreakerState.OPEN

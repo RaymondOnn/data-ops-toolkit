@@ -26,8 +26,9 @@ from ingestion.core.orchestrator.common.task.types import (
     TaskResult,
 )
 from ingestion.extras.quarantine.types import QuarantineThresholdExceeded
-from ingestion.services.factory import ServiceFactory
-from ingestion.services.health import SystemMonitor, get_service_monitor
+from ingestion.services.connectors.factory import ServiceFactory
+from ingestion.services.health import SystemMonitor
+from ingestion.services.health.service.breakers import configure_service_breakers
 from ingestion.utils.common import short_hash
 from ingestion.utils.dates import end_of_day_timestamp
 from ingestion.utils.exceptions import (
@@ -104,7 +105,7 @@ class TaskManager:
 
         # 2. Start the Global Registry (Diskcache)
         # This ensures the shared cache path exists for all Ray workers
-        self.service_monitor = get_service_monitor(health_dir=self.exec_ctx.health_path)
+        self.service_breakers = configure_service_breakers(snapshot_dir=self.exec_ctx.health_path)
         self.queue = TaskQueue(self.exec_ctx.task_queue_config)
         self.system = SystemMonitor(self.exec_ctx.workspace_dir)
 
@@ -615,7 +616,7 @@ class TaskManager:
             if not conn_config:
                 LOG.warning(f"No connection config to probe {svc_name}")
             elif ServiceFactory.get(role=None, **conn_config).probe(target=target):
-                self.service_monitor.reset(svc_name)
+                self.service_breakers.reset_breaker(svc_name)
                 return True
         except Exception as e:
             LOG.warning(f"Probe error for {svc_name}: {e}")

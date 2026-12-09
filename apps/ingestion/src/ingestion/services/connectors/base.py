@@ -1,14 +1,13 @@
 from collections.abc import Generator
 from typing import TYPE_CHECKING, Any
 
-from ingestion.services.health.monitor.breakers import breaker_for
-from ingestion.services.health.monitor.monitor import get_service_monitor
+from ingestion.services.health.service.breakers import get_service_breakers
 from metaclasses.registry import ClassRegistry
-from resilience.circuit_breaker.base import BreakerState
 
 if TYPE_CHECKING:
     import polars as pl
-    from ingestion.services.contracts import Archive, Sink, Source
+
+    from .contracts import Archive, Sink, Source
 
     # During type checking, Service pretends to inherit all protocols
     class _ServiceProtocolBase(Source, Sink, Archive):
@@ -26,11 +25,12 @@ class Service(
     registry_name="ServiceRegistry",
     auto_key=True,
     instance_cache=True,
-    module_paths=[
-        "ingestion.services.file",
-        "ingestion.services.database",
-        "ingestion.services.api",
-    ],
+    package_paths="ingestion.services.connectors",
+    # module_paths=[
+    #     "ingestion.services.file",
+    #     "ingestion.services.database",
+    #     "ingestion.services.api",
+    # ],
 ):
     """
     Base class for all resilient services.
@@ -57,34 +57,20 @@ class Service(
 
     @property
     def breaker(self):
-        return breaker_for(self.name)
+        return get_service_breakers().get(self.name)
 
     def _call(self, fn, *args, **kwargs):
-        """Invoke a DB/FS call, recording exactly one failure per raised exception.
+        """Invoke a DB/FS call under this service's circuit breaker.
 
         Usage:
             return self._call(self.connector.command, sql)
 
-        This is the single place failures are recorded. Do not wrap calls in
-        @monitor(); that decorator is retired for service methods.
+        While the circuit is open this raises CircuitOpen without calling `fn`.
+        A tracked exception from `fn` is recorded once in the shared health store and
+        re-raised. This is the single place failures are recorded. Do not wrap calls
+        in @monitor(); that decorator is retired for service methods.
         """
-        breaker = self.breaker
-        mon = get_service_monitor()
-
-        breaker.sync_state(mon.get_state(name=self.name))
-        breaker.allow(mon.get_last_failure(name=self.name))
-
-        try:
-            result = fn(*args, **kwargs)
-        except breaker.tracked_exceptions:
-            breaker.fail(mon.record_failure(name=self.name))
-            mon.set_state(name=self.name, state=breaker.state)
-            raise
-
-        if breaker.state != BreakerState.CLOSED:
-            breaker.reset()
-            mon.reset(name=self.name)
-        return result
+        return self.breaker.call(fn, *args, **kwargs)
 
     def probe(self, target: str | None = None) -> bool:
         """

@@ -24,7 +24,7 @@
 #     TaskContext,
 #     TaskContextBuilder,
 # )
-# from ingestion.services.factory import ServiceFactory
+# from ingestion.services.connectors.factory import ServiceFactory
 # from ingestion.utils.constants import APP_CONFIG_ROOT
 # from loguru import logger
 

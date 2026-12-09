@@ -11,7 +11,9 @@ from ingestion.core.activities.extract.execution.base import (
     T_Source,
 )
 from ingestion.core.activities.extract.execution.schema import apply_schema_contract
-from ingestion.core.activities.extract.execution.streaming import enforce_limit_and_yield
+from ingestion.core.activities.extract.execution.streaming import (
+    enforce_limit_and_yield,
+)
 from ingestion.extras.quarantine.gate import annotate, evaluate, quarantine_apply
 from loguru import logger
 
@@ -209,14 +211,16 @@ class DataExtractor(Extractor[T_Source]):
             ctx_ref: ray.ObjectRef,
         ) -> Generator[dict[str, list[str | None]], None, None]:
             from ingestion.extras.quarantine.gate import combine, tag_rejects
-            from ingestion.services.factory import ServiceFactory
-            from ingestion.services.health.monitor.monitor import get_service_monitor
+            from ingestion.services.connectors.factory import ServiceFactory
+            from ingestion.services.health.service.breakers import (
+                configure_service_breakers,
+            )
             from loguru import logger as worker_log
 
             ctx: ExtractContext = ray.get(ctx_ref)
             units = batch["unit"]
             if ctx.workspace:
-                get_service_monitor(**ctx.monitor_params)
+                configure_service_breakers(**ctx.monitor_params)
 
             svc = ServiceFactory.get_source(**ctx.src_connection)
 
@@ -237,7 +241,7 @@ class DataExtractor(Extractor[T_Source]):
                     yield {
                         "clean": [clean_df.write_json() if not clean_df.is_empty() else None],
                         "quarantine": [
-                            quarantine_df.write_json() if not quarantine_df.is_empty() else None
+                            (quarantine_df.write_json() if not quarantine_df.is_empty() else None)
                         ],
                     }
 
