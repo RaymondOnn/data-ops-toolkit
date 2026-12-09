@@ -9,7 +9,7 @@ from ingestion.services.contracts import Archive, Sink, Source
 from ingestion.utils.exceptions import TryAgainLater
 from loguru import logger
 from metaclasses.registry import load_package_modules
-from resilience.circuit_breaker.types import CircuitOpen
+from resilience.circuit_breaker.base import CircuitOpen
 from utils.exceptions import AuthFailure, HostUnreachable
 
 LOG = logger

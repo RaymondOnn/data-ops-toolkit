@@ -38,7 +38,7 @@ def _api_producer_task(
     num_consumers: int,  # 4
 ) -> None:
     """Stream raw payloads; always signal termination to every consumer."""
-    from ingestion.services.factory import ServiceFactory
+    from ingestion.services.connectors.factory import ServiceFactory
 
     ctx: ExtractContext = ray.get(ctx_ref)
     source = cast("APISource", ServiceFactory.get_source(**ctx.src_connection))

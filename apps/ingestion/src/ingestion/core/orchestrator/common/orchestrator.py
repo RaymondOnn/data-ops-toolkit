@@ -17,7 +17,7 @@ from ingestion.core.models.task import (
     TaskWorkspace,
 )
 from ingestion.core.models.task.types import TaskIdentity, TaskRef
-from ingestion.services.factory import ServiceFactory
+from ingestion.services.connectors.factory import ServiceFactory
 from ingestion.services.health import SystemMonitor
 from ingestion.utils.constants import (
     CACHE_TASK_NAMESPACE,

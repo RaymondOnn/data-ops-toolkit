@@ -83,7 +83,7 @@ def clear_service_singletons():
     THEN clear the ServiceFactory and ServiceMonitor to prevent state leakage
     """
     yield
-    from ingestion.services.factory import ServiceFactory
+    from ingestion.services.connectors.factory import ServiceFactory
 
     ServiceFactory._INSTANCES.clear()
 

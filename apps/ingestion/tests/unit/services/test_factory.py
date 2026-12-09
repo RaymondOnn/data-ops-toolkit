@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from credentials.secret import Secret
 from ingestion.services.base import Source
-from ingestion.services.factory import ServiceFactory, ServiceNotFound
+from ingestion.services.connectors.factory import ServiceFactory, ServiceNotFound
 
 
 class TestServiceFactory:

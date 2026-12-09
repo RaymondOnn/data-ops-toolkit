@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 
 from clients.base import ClientCantConnect
 from ingestion.core.models.task import ExecutionStatus, Task
-from ingestion.services.health.monitor import ServiceMonitor
+from ingestion.services.health.service import ServiceMonitor
 
 
 def test_circuit_breaker_blocks_and_recovers(runtime, tmp_path):

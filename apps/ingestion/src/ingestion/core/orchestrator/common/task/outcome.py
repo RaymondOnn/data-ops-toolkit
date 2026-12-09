@@ -7,7 +7,7 @@ import msgspec
 from clients.base import ClientCantConnect
 from loguru import logger
 from msgspec import Struct, field
-from resilience.circuit_breaker.types import CircuitOpen
+from resilience.circuit_breaker.base import CircuitOpen
 from utils.dates import current_timestamp
 from utils.exceptions import (
     HostUnreachable,

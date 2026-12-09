@@ -12,8 +12,8 @@ from network import NetworkDoctor
 from utils.system import get_disk_usage
 
 from ingestion.core.contexts.execution import ExecutionContext
+from ingestion.services.connectors.factory import ServiceFactory
 from ingestion.services.database import DatabaseSink
-from ingestion.services.factory import ServiceFactory
 from ingestion.utils.constants import APP_CONFIG_ROOT
 
 LOG = logger

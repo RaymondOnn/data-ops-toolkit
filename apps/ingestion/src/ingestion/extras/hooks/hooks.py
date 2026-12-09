@@ -6,7 +6,7 @@ from loguru import logger
 from metaclasses.registry import FunctionRegistry
 from utils.template import defer_runtime
 
-from ingestion.services.factory import ServiceFactory
+from ingestion.services.connectors.factory import ServiceFactory
 
 from .types import (
     HookAction,
