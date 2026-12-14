@@ -2,7 +2,7 @@ name: PR Checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, release/production]   # reach both paths
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -12,48 +12,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deps-review:
-    name: Dependency Review
+  # ── Enforcement: only on PRs into release/production ──────────────────
+  block-queue-merge:
+    name: Block Queue Merge                # ← required-check name
+    if: github.base_ref == 'release/production'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v7
-      - name: Dependency Review
-        uses: actions/dependency-review-action@v4
+      - name: Fail if source is deploy/queue
+        if: github.head_ref == 'deploy/queue'
+        run: |
+          echo "::error::This PR is from deploy/queue and must never be merged."
+          exit 1
+
+  # ── Everything below runs only on PRs into main ───────────────────────
+  deps-review:
+    name: Dependency Review
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v4
 
   test:
     name: Python Unit Tests
+    if: github.base_ref == 'main'
     runs-on: ubuntu-latest
     strategy:
       matrix:
         python-version: ['3.11', '3.12']
     steps:
       - uses: actions/checkout@v7
-
       - name: Start Environment
         uses: ./.github/actions/setup-uv
         with:
           python-version: ${{ matrix.python-version }}
           uv-version-file: "cicd/uv.version"
-
       - name: Run pip-audit
         run: uv run pip-audit
-
       - name: Run tests
-        run: |
-          # We use uv run to verify pytest uses the resolved workspace environment
-          uv run pytest --cov=src --cov-report=xml --cov-fail-under=80 -v
-
+        run: uv run pytest --cov=src --cov-report=xml --cov-fail-under=80 -v
       - name: Archive Code Coverage
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report-${{ matrix.python-version }}
           path: coverage.xml
           retention-days: 7
-
       - name: Validate ClickHouse SQL Syntax
         run: |
-          # Uses the official ClickHouse image to check SQL files for syntax errors
           find . -name "*.sql" | while read -r file; do
             echo "Checking $file..."
             docker run --rm -v "$(pwd)/$file:/tmp/query.sql" clickhouse/clickhouse-server \

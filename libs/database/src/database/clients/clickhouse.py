@@ -7,7 +7,7 @@ from typing import Any
 import pyarrow as pa
 from clickhouse_connect.driver.client import Client
 from clickhouse_connect.driver.exceptions import DatabaseError, OperationalError
-from utils.exceptions import AuthFailure, HostUnreachable
+from errors import AuthFailure, HostUnreachable
 
 from database.pool.base import ConnectionPool
 from database.pool.queue import QueueConnectionPool

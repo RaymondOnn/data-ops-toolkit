@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from database.sql.exceptions import SQLCompilationError
+from database.sql.exceptions import SQLCompilationFailed
 
 from .base import CompilesSQL, SQLOperation, SQLOperationType
 from .utils import (
@@ -26,7 +26,7 @@ def _compile_merge_upsert(
     """Compiles an upsert operation using the dialect's merge strategy."""
     template_str = compiler.template.merge.get("merge_upsert")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'merge_upsert' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -55,7 +55,7 @@ def _compile_merge_insert(
     """Compiles a merge insert operation."""
     template_str = compiler.template.merge.get("merge_insert")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'merge_insert' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -83,7 +83,7 @@ def _compile_merge_delete(
     """Compiles a delete operation on the target table."""
     template_str = compiler.template.merge.get("merge_delete")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'merge_delete' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -118,7 +118,7 @@ def _compile_merge_update(
     """Compiles a merge update operation to update matching rows in target table from source table."""
     template_str = compiler.template.merge.get("merge_update")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'merge_update' template configured for dialect '{compiler.dialect}'."
         )
 

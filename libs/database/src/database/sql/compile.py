@@ -3,7 +3,7 @@ import re
 from collections.abc import Sequence
 from typing import Any, Union
 
-from .exceptions import ConfigurationValidationError, SQLCompilationError
+from .exceptions import SQLCompilationFailed, SQLConfigInvalid
 from .operations.base import SQLOperation, SQLOperationType
 from .types import Dialect, DialectTemplate, JoinConfig, SelectQueryContext, SQLContext
 
@@ -49,7 +49,7 @@ class SQLCompiler:
         """
         expr_template = self.template.function.get(func_name)
         if not expr_template:
-            raise SQLCompilationError(
+            raise SQLCompilationFailed(
                 f"Function template '{func_name}' is not defined for dialect '{self.dialect}'."
             )
 
@@ -69,7 +69,7 @@ class SQLCompiler:
         try:
             return expr_template.format(**formatted_kwargs)
         except KeyError as e:
-            raise SQLCompilationError(
+            raise SQLCompilationFailed(
                 f"Missing required parameter {e} for function template '{func_name}' in dialect '{self.dialect}'"
             ) from e
 
@@ -157,7 +157,7 @@ class SQLCompiler:
                     compiled_fragments.append(f"{lhs} {op.upper().strip()} {rhs}")
 
                 case _:
-                    raise SQLCompilationError(
+                    raise SQLCompilationFailed(
                         f"Unsupported predicate structure in compile_conditions: {cond}"
                     )
 
@@ -222,7 +222,7 @@ class SQLCompiler:
         part_count = len(parts)
 
         if part_count not in rule["allowed_depths"]:
-            raise ConfigurationValidationError(
+            raise SQLConfigInvalid(
                 f"Invalid target object name '{identifier}' for {self.dialect.upper()}. "
                 f"Expected format: '{rule['naming_structure']}' ({rule['expected_parts']} parts), "
                 f"but found {part_count} parts instead."
@@ -256,7 +256,7 @@ class SQLCompiler:
 
         tokens = raw_type.strip().split()
         if not tokens:
-            raise SQLCompilationError("Encountered empty column type declaration.")
+            raise SQLCompilationFailed("Encountered empty column type declaration.")
 
         raw_base = tokens[0]
 
@@ -304,7 +304,7 @@ class SQLCompiler:
     #                 f"✓ '{stream_name}' -> '{target_object}' is VALID for {logger_target}."
     #             )
     #             print(f"   Parsed Hierarchy: {parsed_metadata}")
-    #         except ConfigurationValidationError as e:
+    #         except SQLConfigInvalid as e:
     #             errors.append(str(e))
     #             print(f"✗ VALIDATION FAILURE: {e}")
 
@@ -320,7 +320,7 @@ class SQLCompiler:
         # 0. Validation: Verify a source (from_table or sql) is provided
         if not block.from_table and not block.sql:
             block_identifier = f"CTE '{block.name}'" if block.name else "Main query block"
-            raise SQLCompilationError(
+            raise SQLCompilationFailed(
                 f"{block_identifier} must specify either 'from_table' or 'sql'."
             )
 
@@ -369,7 +369,7 @@ class SQLCompiler:
         cte_sql_parts = []
         for cte in ctx.ctes:
             if not cte.name:
-                raise SQLCompilationError("Every CTE block in 'ctes' must specify a 'name'.")
+                raise SQLCompilationFailed("Every CTE block in 'ctes' must specify a 'name'.")
             block_sql = self.compile_select_block(cte)
             cte_sql_parts.append(f"{self.quote_identifier(cte.name)} AS (\n{block_sql}\n)")
 
@@ -384,6 +384,6 @@ class SQLCompiler:
             # Default main query to selecting everything from the last CTE
             main_sql = f"SELECT * FROM {self.quote_identifier(last_cte_name)}"
         else:
-            raise SQLCompilationError("SQLContext must contain either 'ctes', 'main', or 'sql'.")
+            raise SQLCompilationFailed("SQLContext must contain either 'ctes', 'main', or 'sql'.")
 
         return f"{with_clause}{main_sql}"

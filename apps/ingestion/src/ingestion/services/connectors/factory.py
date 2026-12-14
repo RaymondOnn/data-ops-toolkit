@@ -4,13 +4,13 @@ from typing import Any
 from clients.base import ClientCantConnect
 from credentials.provider.provider import SecretProvider
 from credentials.secret import Secret
+from errors import AuthFailure, HostUnreachable
 from ingestion.services.base import Service
 from ingestion.services.contracts import Archive, Sink, Source
 from ingestion.utils.exceptions import TryAgainLater
 from loguru import logger
 from metaclasses.registry import load_package_modules
 from resilience.circuit_breaker.base import CircuitOpen
-from utils.exceptions import AuthFailure, HostUnreachable
 
 LOG = logger
 SECRET_PROTOCOL = "secret://"

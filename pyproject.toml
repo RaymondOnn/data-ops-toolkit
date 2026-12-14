@@ -39,6 +39,7 @@ exclude-newer = "7 days" # counter supply chain attacks
 [tool.uv.sources] # local workspace packages
 ingestion = { workspace = true }
 utils = { workspace = true }
+errors = { workspace = true }
 file = { workspace = true }
 database = { workspace = true }
 credentials = { workspace = true }
@@ -209,7 +210,7 @@ filterwarnings = [
 root_packages = [
     "ingestion",
     "alerts", "api", "credentials", "clients", "cloud", "database",
-    "file", "metaclasses", "queues", "resilience", # "network",
+    "errors", "file", "metaclasses", "queues", "resilience", # "network",
     "storage", "utils",
 ]
 exclude_type_checking_imports = true
@@ -223,7 +224,8 @@ layers = [
     "file",
     "database",
     "metaclasses | resilience | clients | cloud",
-    "utils"
+    "utils",
+    "errors"
 ]
 
 # ---------------------------------------------------------------------------
@@ -259,6 +261,7 @@ ancestors = [
     "resilience",
     "storage",
     "utils",
+    "errors",
 ]
 depth = 1
 
@@ -270,6 +273,7 @@ name = "Core utility libs are independent"
 type = "independence"
 modules = [
     "utils",
+    "errors",
     "metaclasses",
     "resilience",
 ]

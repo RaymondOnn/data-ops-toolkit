@@ -1,14 +1,18 @@
-from typing import Any
+from typing import Any, ClassVar
 
 import niquests
+from errors import Error, ErrorDisposition, ErrorDomain, InvalidData
 
 
-class SchemaDriftDetected(Exception):
+class SchemaDriftDetected(InvalidData):
     pass
 
 
-class APIError(Exception):
+class APIFault(Error):
     """Base exception for all API Connector errors."""
+
+    disposition: ClassVar[ErrorDisposition] = ErrorDisposition.TERMINAL
+    domain: ClassVar[ErrorDomain] = ErrorDomain.INFRA
 
     def __init__(self, message: str, details: dict[str, Any] | None = None):
         super().__init__(message)
@@ -21,8 +25,10 @@ class APIError(Exception):
         return self.message
 
 
-class APIConnectionError(APIError):
+class APIConnectionFailed(APIFault):
     """Raised when network, DNS, or socket-level connection fails."""
+
+    disposition: ClassVar[ErrorDisposition] = ErrorDisposition.TRANSIENT
 
     def __init__(self, message: str, url: str | None = None, cause: Exception | None = None):
         details = {"url": url} if url else {}
@@ -33,7 +39,7 @@ class APIConnectionError(APIError):
         self.cause = cause
 
 
-class APIResponseError(APIError):
+class APIResponseFault(APIFault):
     """Base exception for non-2xx HTTP responses."""
 
     def __init__(
@@ -69,24 +75,32 @@ class APIResponseError(APIError):
 # -----------------------------------------------------------------------------
 
 
-class APIClientError(APIResponseError):
+class APIClientFault(APIResponseFault):
     """Base for 4xx HTTP client errors."""
 
 
-class APIAuthenticationError(APIClientError):
+class APIAuthFailed(APIClientFault):
     """Raised for 401 Unauthorized responses."""
 
+    domain: ClassVar[ErrorDomain] = ErrorDomain.AUTH
 
-class APIPermissionError(APIClientError):
+
+class APIPermissionDenied(APIClientFault):
     """Raised for 403 Forbidden responses."""
 
+    domain: ClassVar[ErrorDomain] = ErrorDomain.AUTH
 
-class APINotFoundError(APIClientError):
+
+class APIResourceNotFound(APIClientFault):
     """Raised for 404 Not Found responses."""
 
+    domain: ClassVar[ErrorDomain] = ErrorDomain.CONFIG
 
-class APIRateLimitError(APIClientError):
+
+class APIRateLimited(APIClientFault):
     """Raised for 429 Too Many Requests responses."""
+
+    disposition: ClassVar[ErrorDisposition] = ErrorDisposition.TRANSIENT
 
     def __init__(
         self,
@@ -118,12 +132,16 @@ class APIRateLimitError(APIClientError):
 # -----------------------------------------------------------------------------
 
 
-class APIServerError(APIResponseError):
+class APIServerFault(APIResponseFault):
     """Base for 5xx HTTP server errors."""
 
+    disposition: ClassVar[ErrorDisposition] = ErrorDisposition.TRANSIENT
 
-class APIParsingError(APIError):
+
+class APIPayloadInvalid(APIFault):
     """Raised when parsing or decoding response content fails."""
+
+    domain: ClassVar[ErrorDomain] = ErrorDomain.DATA
 
     def __init__(self, message: str, raw_content: Any = None, cause: Exception | None = None):
         details = {}
@@ -149,16 +167,16 @@ def raise_for_api_status(response: niquests.Response) -> None:
     msg = f"HTTP {status_code} Error while requesting '{url}'"
 
     if status_code == 401:
-        raise APIAuthenticationError(msg, status_code=status_code, response=response)
+        raise APIAuthFailed(msg, status_code=status_code, response=response)
     if status_code == 403:
-        raise APIPermissionError(msg, status_code=status_code, response=response)
+        raise APIPermissionDenied(msg, status_code=status_code, response=response)
     if status_code == 404:
-        raise APINotFoundError(msg, status_code=status_code, response=response)
+        raise APIResourceNotFound(msg, status_code=status_code, response=response)
     if status_code == 429:
-        raise APIRateLimitError(msg, status_code=status_code, response=response)
+        raise APIRateLimited(msg, status_code=status_code, response=response)
     if 400 <= status_code < 500:
-        raise APIClientError(msg, status_code=status_code, response=response)
+        raise APIClientFault(msg, status_code=status_code, response=response)
     if status_code >= 500:
-        raise APIServerError(msg, status_code=status_code, response=response)
+        raise APIServerFault(msg, status_code=status_code, response=response)
 
-    raise APIResponseError(msg, status_code=status_code, response=response)
+    raise APIResponseFault(msg, status_code=status_code, response=response)

@@ -8,15 +8,15 @@ Consolidated list of what's left after the working end-to-end deploy under `act`
   - Rewrite to match `_atomic-deploy.yml`: read `ssh_host`/`ssh_port`/`app_server_dest` from `deploy-config.json`, inputs `app_name`/`environment`/`target_version`, do `ln -sfn ... && mv -Tf` on `live`, optionally move `deploy/production/<app>` tag back.
   - Or delete it and document the manual rollback in `README.md` (three `ssh` commands).
 
-- [ ] **Remove `s3_artifacts_prefix` from `cd.yaml`'s `build` job.** The line `s3_artifacts_prefix: ${{ needs.resolve.outputs.s3_prefix }}` passes an input that `_build-and-publish.yml` no longer declares. Fails on real GitHub ("input not defined in referenced workflow"). One-line delete.
+- [x] **Remove `s3_artifacts_prefix` from `cd.yaml`'s `build` job.** The line `s3_artifacts_prefix: ${{ needs.resolve.outputs.s3_prefix }}` passes an input that `_build-and-publish.yml` no longer declares. Fails on real GitHub ("input not defined in referenced workflow"). One-line delete.
 
-- [ ] **Verify `cd.yaml` `resolve.outputs` has no `s3_prefix`.** Already removed in latest version — confirm.
+- [x] **Verify `cd.yaml` `resolve.outputs` has no `s3_prefix`.** Already removed in latest version — confirm.
 
-- [ ] **Update `_build-and-publish.yml` header comment.** Doc block still says `s3_artifacts_prefix` is an input. Cosmetic, no runtime effect.
+- [x] **Update `_build-and-publish.yml` header comment.** Doc block still says `s3_artifacts_prefix` is an input. Cosmetic, no runtime effect.
 
 - [ ] **Test `cd.yaml` end-to-end under `act`.** Use `environment=dev`, `branch=main`, `apps=<explicit>` (not `auto`). This is the milestone.
 
-- [ ] **Delete `.github/workflows/_test-deploy.yml`** after `cd.yaml` works end-to-end.
+- [x] **Delete `.github/workflows/_test-deploy.yml`** after `cd.yaml` works end-to-end.
 
 ## P1 — Needed for the pipeline to be trustworthy
 

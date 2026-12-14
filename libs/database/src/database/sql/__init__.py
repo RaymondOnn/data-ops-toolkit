@@ -1,6 +1,6 @@
 from .compile import (
     Predicate,
-    SQLCompilationError,
+    SQLCompilationFailed,
     SQLCompiler,
 )
 from .types import Join, JoinConfig, SelectQueryContext, SQLContext
@@ -9,7 +9,7 @@ __all__ = [
     "Join",
     "JoinConfig",
     "Predicate",
-    "SQLCompilationError",
+    "SQLCompilationFailed",
     "SQLCompiler",
     "SQLContext",
     "SelectQueryContext",

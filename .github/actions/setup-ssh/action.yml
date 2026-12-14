@@ -1,26 +1,40 @@
 name: 'Setup SSH'
-description: 'Configures SSH private keys and known_hosts for secure connections'
+description: 'Configures SSH private key + known_hosts, and verifies connectivity'
 inputs:
-  private-key:
-    description: 'SSH Private Key'
-    required: true
-  host:
-    description: 'Target Host Address'
-    required: true
-  user:
-    description: 'SSH User'
-    required: true
-  port:
-    description: 'SSH Port'
-    required: false
-    default: '22'
+  private-key: { required: true }
+  host:        { required: true }
+  user:        { required: true }
+  port:        { required: false, default: '22' }
+  verify:      { required: false, default: 'true' }
+outputs:
+  ssh_target:
+    description: 'user@host:port ready for use'
+    value: ${{ inputs.user }}@${{ inputs.host }}
 
 runs:
   using: "composite"
   steps:
     - shell: bash
       run: |
+        set -euo pipefail
         mkdir -p ~/.ssh
+        chmod 700 ~/.ssh
+        # Idempotent: overwrite, don't append
         printf '%b' "${{ inputs.private-key }}" > ~/.ssh/id_rsa
         chmod 600 ~/.ssh/id_rsa
-        ssh-keyscan -p ${{ inputs.port }} -H ${{ inputs.host }} >> ~/.ssh/known_hosts
+        ssh-keyscan -p "${{ inputs.port }}" -H "${{ inputs.host }}" >> ~/.ssh/known_hosts 2>/dev/null
+        chmod 644 ~/.ssh/known_hosts
+
+    - if: ${{ inputs.verify == 'true' }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! ssh -q -p "${{ inputs.port }}" \
+             -o BatchMode=yes -o ConnectTimeout=5 \
+             -o StrictHostKeyChecking=yes \
+             "${{ inputs.user }}@${{ inputs.host }}" true; then
+          echo "❌ SSH preflight failed to ${{ inputs.user }}@${{ inputs.host }}:${{ inputs.port }}" >&2
+          echo "   Check: container up, port mapped, key authorized, host key matches." >&2
+          exit 1
+        fi
+        echo "✅ SSH ready: ${{ inputs.user }}@${{ inputs.host }}:${{ inputs.port }}"
