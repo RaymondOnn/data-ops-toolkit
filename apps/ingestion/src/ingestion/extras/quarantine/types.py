@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Protocol, Self, runtime_checkable
 
 import msgspec
+from errors import InvalidData
 from msgspec import Struct
 
 
@@ -49,7 +50,7 @@ class QuarantineResult(Struct, frozen=True):
         return msgspec.structs.replace(self, store_error=error)
 
 
-class QuarantineThresholdExceeded(Exception):
+class QuarantineThresholdExceeded(InvalidData):
     """Raised when quarantine error counts or percentages exceed configured limits."""
 
     def __init__(

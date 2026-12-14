@@ -8,6 +8,7 @@ dependencies = [
     "file", # Depends on libs/file
     "resilience", # Depends on libs/resilience
     "utils", # Depends on libs/utils
+    "errors", # Depends on libs/errors
     "database", # Depends on libs/database
     "api", # Depends on libs/api
     "storage", # Depends on libs/storage
@@ -48,6 +49,7 @@ resilience = { workspace = true }
 credentials = { workspace = true }
 storage = { workspace = true }
 utils = { workspace = true }
+errors = { workspace = true }
 
 
 # ***** IMPORT-LINTER *****

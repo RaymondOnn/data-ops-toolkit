@@ -9,8 +9,13 @@ from aiobotocore.session import get_session as get_aio_session
 from botocore.credentials import RefreshableCredentials
 from botocore.session import Session as BotocoreSession
 from botocore.session import get_session
+from errors import AuthFailure
 
 LOG = logging.getLogger(__name__)
+
+
+class CredentialsMissing(AuthFailure, ValueError):
+    """Base AWS credentials are not configured for STS AssumeRole."""
 
 
 @dataclass
@@ -158,12 +163,13 @@ class AWSClient:
         """Verify base session has credentials before calling STS AssumeRole."""
         if self._base_session.get_credentials() is not None:
             return
-        raise ValueError(
+        raise CredentialsMissing(
             f"No base AWS credentials found for role '{role_arn}'. "
             f"Checked region='{self.config.region}', profile={self.config.profile!r}, "
             f"access_key_set={bool(self.config.access_key)}, "
             f"sts_endpoint={self.config.sts_endpoint!r}. "
-            "Provide access_key and secret_key, profile, or AWS environment credentials."
+            "Provide access_key and secret_key, profile, or AWS environment credentials.",
+            service_name="sts",
         )
 
     def _create_sts_session(self, role_arn: str, session_name: str) -> boto3.Session:

@@ -4,8 +4,12 @@ These exceptions are not errors themselves, but signals from stages to the
 executor indicating what recovery action should be taken.
 """
 
+from typing import ClassVar
 
-class TryAgainLater(Exception):
+from errors import ControlFlowError, ErrorDomain, TransientError
+
+
+class TryAgainLater(TransientError):
     """
     Signals a transient failure that requires retrying after a delay.
 
@@ -14,9 +18,11 @@ class TryAgainLater(Exception):
     for the specified duration before retrying the stage.
     """
 
+    domain: ClassVar[ErrorDomain] = ErrorDomain.INFRA
+
     def __init__(self, reason: str, wait_seconds: int = 30, service_name: str | None = None):
         """
-        Start the retry signal.
+        Initialize the retry signal.
 
         Args:
             reason: The reason for requiring a retry.
@@ -25,11 +31,10 @@ class TryAgainLater(Exception):
         """
         self.reason = reason
         self.wait_seconds = wait_seconds
-        self.service_name = service_name
-        super().__init__(self.reason)
+        super().__init__(self.reason, service_name=service_name)
 
 
-class RollbackRequired(Exception):
+class RollbackRequired(ControlFlowError):
     """
     Signals that a prerequisite is missing and execution must rollback.
 
@@ -40,7 +45,7 @@ class RollbackRequired(Exception):
 
     def __init__(self, target_step_id: str, reason: str):
         """
-        Start the rollback signal.
+        Initialize the rollback signal.
 
         Args:
             target_step_id: The ID of the step to rollback to.
@@ -48,10 +53,10 @@ class RollbackRequired(Exception):
         """
         self.target_step_id = target_step_id
         self.reason = reason
-        super().__init__(self.reason)
+        super().__init__(self.reason, context={"target_step_id": target_step_id})
 
 
-class OutOfDiskSpace(Exception):
+class OutOfDiskSpace(TransientError):
     """
     Signals that the system is out of disk space and requires recovery actions.
 
@@ -59,6 +64,8 @@ class OutOfDiskSpace(Exception):
     configured threshold. It triggers the orchestrator's self-healing
     mechanism to clean up old tasks and free up space.
     """
+
+    domain: ClassVar[ErrorDomain] = ErrorDomain.INFRA
 
     def __init__(
         self,
@@ -73,22 +80,28 @@ class OutOfDiskSpace(Exception):
         self.required_space = required_space
         self.available_space = available_space
         self.wait_seconds = wait_seconds
-        self.service_name = "DISK_PRESSURE"  # For compatibility with service outage handling
-        super().__init__(message)
+        # Keep DISK_PRESSURE service name for service outage compatibility.
+        super().__init__(message, service_name="DISK_PRESSURE")
 
 
-class ServiceUnavailable(Exception):
+class ServiceUnavailable(TransientError):
+    """Signals that an external service is temporarily unavailable."""
+
+    domain: ClassVar[ErrorDomain] = ErrorDomain.INFRA
+
     def __init__(self, reason: str, service_name: str, wait_seconds: int = 300):
-        self.reason, self.service_name, self.wait_seconds = (
-            reason,
-            service_name,
-            wait_seconds,
-        )
-        super().__init__(reason)
+        self.reason = reason
+        self.wait_seconds = wait_seconds
+        super().__init__(reason, service_name=service_name)
 
 
-class ResourceNotFound(Exception):
+class ResourceNotFound(TransientError):
+    """Signals that an expected upstream resource is not available yet."""
+
+    domain: ClassVar[ErrorDomain] = ErrorDomain.CONFIG
+
     def __init__(self, reason: str, service_name: str, resource: str, wait_seconds: int = 600):
-        self.reason, self.service_name = reason, service_name
-        self.resource, self.wait_seconds = resource, wait_seconds
-        super().__init__(reason)
+        self.reason = reason
+        self.resource = resource
+        self.wait_seconds = wait_seconds
+        super().__init__(reason, service_name=service_name, context={"resource": resource})

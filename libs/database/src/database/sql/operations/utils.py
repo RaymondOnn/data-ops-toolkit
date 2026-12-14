@@ -1,7 +1,7 @@
 import re
 from typing import TYPE_CHECKING, Any
 
-from database.sql.exceptions import ConfigurationValidationError
+from database.sql.exceptions import SQLConfigInvalid
 from database.sql.utils import format_sql_value
 
 if TYPE_CHECKING:
@@ -37,7 +37,7 @@ def format_table_ref(
     # Table identifier validation check
     parts = cleaned.split(".")
     if enforce_qualified and len(parts) < 2:
-        raise ConfigurationValidationError(
+        raise SQLConfigInvalid(
             f"Table identifier '{cleaned}' is not fully qualified. "
             f"Expected '[schema].[table]', but got depth of {len(parts)}."
         )

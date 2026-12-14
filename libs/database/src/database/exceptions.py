@@ -1,5 +1,12 @@
-class DatabaseFault(Exception):
+from typing import ClassVar
+
+from errors import ErrorDomain, TerminalError
+
+
+class DatabaseFault(TerminalError):
     """Base exception for database domain faults."""
+
+    domain: ClassVar[ErrorDomain] = ErrorDomain.DATA
 
 
 class ColumnMismatch(DatabaseFault):

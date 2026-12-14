@@ -4,7 +4,7 @@ from typing import Any
 
 import polars as pl
 
-from database.sql.exceptions import SQLCompilationError
+from database.sql.exceptions import SQLCompilationFailed
 
 from .base import CompilesSQL, SQLOperation, SQLOperationType
 from .utils import format_fields, format_set_values, parse_table_components
@@ -19,7 +19,7 @@ def _compile_truncate(
     """Compiles a TRUNCATE TABLE query."""
     template_str = compiler.template.core.get("truncate")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'truncate_table' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -39,7 +39,7 @@ def _compile_update(
     """Compiles an UPDATE statement."""
     template_str = compiler.template.core.get("update")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'update' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -47,7 +47,7 @@ def _compile_update(
     formatted_set = format_set_values(compiler, set_values, fields=fields)
 
     if not formatted_set:
-        raise SQLCompilationError("Cannot compile UPDATE statement without SET assignment values.")
+        raise SQLCompilationFailed("Cannot compile UPDATE statement without SET assignment values.")
 
     where_clause = where_cond if where_cond else "1=1"
 
@@ -105,7 +105,7 @@ def _compile_insert(
             return f"INSERT INTO {quoted_table} ({formatted_cols}) {cleaned_select}"
         return f"INSERT INTO {quoted_table} {cleaned_select}"
 
-    raise SQLCompilationError(
+    raise SQLCompilationFailed(
         "Cannot compile INSERT statement without providing either 'records' or 'select_query'."
     )
 
@@ -120,12 +120,12 @@ def _compile_create_table(
     """Compiles a CREATE TABLE statement."""
     template_str = compiler.template.core.get("create_table")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'create_table' template configured for dialect '{compiler.dialect}'"
         )
 
     if not schema_columns:
-        raise SQLCompilationError("Cannot compile CREATE TABLE without column definitions.")
+        raise SQLCompilationFailed("Cannot compile CREATE TABLE without column definitions.")
 
     quoted_table = compiler.quote_identifier(table_name)
     col_declarations = [
@@ -142,7 +142,7 @@ def _compile_drop_table(compiler: "CompilesSQL", table_name: str, **kwargs) -> s
     """Compiles a DROP TABLE query."""
     template_str = compiler.template.core.get("drop_table")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'drop_table' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -160,7 +160,7 @@ def _compile_describe_table(
     """Compiles a query to describe/inspect table structure and schema metadata."""
     template_str = compiler.template.core.get("describe_table")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'describe_table' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -178,7 +178,7 @@ def _compile_like_table(
     """Compiles a schema-only table clone query (copies structure, no rows)."""
     template_str = compiler.template.core.get("like_table")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'like_table' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -198,7 +198,7 @@ def _compile_clone_table(
     """Compiles a full table clone query (copies both structure AND data)."""
     template_str = compiler.template.core.get("clone_table")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'clone_table' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -219,7 +219,7 @@ def _compile_add_column(
     """Compiles an ALTER TABLE ADD COLUMN statement."""
     template_str = compiler.template.core.get("add_column")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'add_column' template configured for dialect '{compiler.dialect}'."
         )
 

@@ -16,9 +16,9 @@ import logging
 
 import niquests
 from api.exceptions import (
-    APIConnectionError,
-    APIResponseError,
-    APIServerError,
+    APIConnectionFailed,
+    APIResponseFault,
+    APIServerFault,
 )
 from resilience.retry import build_retrier as _build_tenacity_retrier
 from tenacity import Retrying
@@ -40,11 +40,11 @@ def is_api_retryable_error(
       - Connection errors → retry (transient network)
       - Everything else   → fail fast (4xx, bad config, invalid URL)
     """
-    if isinstance(exc, APIServerError):
+    if isinstance(exc, APIServerFault):
         return True
-    if isinstance(exc, APIResponseError):
+    if isinstance(exc, APIResponseFault):
         return exc.status_code in status_forcelist
-    if isinstance(exc, APIConnectionError):
+    if isinstance(exc, APIConnectionFailed):
         return True
     return bool(isinstance(exc, (niquests.ConnectionError | niquests.Timeout)))
 

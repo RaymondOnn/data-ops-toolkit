@@ -5,6 +5,7 @@ from traceback import format_exception
 from typing import TYPE_CHECKING, Any, Self
 
 import msgspec
+from errors import Error
 
 from ingestion.core.activities.types import ActivityType
 from ingestion.core.contexts.task import START_STEP_ID
@@ -154,6 +155,8 @@ class TaskResult(msgspec.Struct):
     error_message: str | None = None
     error_payload: dict[str, Any] = msgspec.field(default_factory=dict)
     error_traceback: str | None = None
+    error_disposition: str | None = None
+    error_domain: str | None = None
 
     # -- Encoding (worker side) --------------------------------------------
 
@@ -177,6 +180,8 @@ class TaskResult(msgspec.Struct):
             error_message=str(exc),
             error_payload=cls._encode_payload(exc),
             error_traceback="".join(format_exception(type(exc), exc, exc.__traceback__)),
+            error_disposition=exc.disposition.value if isinstance(exc, Error) else None,
+            error_domain=exc.domain.value if isinstance(exc, Error) else None,
         )
 
     @staticmethod

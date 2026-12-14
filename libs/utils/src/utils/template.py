@@ -43,7 +43,7 @@ _DOTTED_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 _RUNTIME_START = re.compile(r"\$\{\s*(?:" + "|".join(sorted(RUNTIME_ROOTS)) + r")\b")
 
 
-class TemplateError(ValueError):
+class TemplateInvalid(ValueError):
     """A placeholder or expression could not be resolved."""
 
 
@@ -131,7 +131,7 @@ def evaluate(expr: str, scope: Mapping[str, Any]) -> Any:
                 pass  # may be True / False / None; simple_eval reports a real unknown name
         return simple_eval(expr, names=scope)
     except Exception as e:
-        raise TemplateError(f"Cannot evaluate '{expr}': {e!r}") from e
+        raise TemplateInvalid(f"Cannot evaluate '{expr}': {e!r}") from e
 
 
 def render_runtime(target: Any, scope: Mapping[str, Any]) -> Any:

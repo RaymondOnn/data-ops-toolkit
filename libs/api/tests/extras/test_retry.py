@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import niquests
 import pytest
-from api.exceptions import APIConnectionError, APIResponseError, APIServerError
+from api.exceptions import APIConnectionFailed, APIResponseFault, APIServerFault
 from api.extras.retry import (
     DEFAULT_STATUS_FORCELIST,
     build_api_retrier,
@@ -13,16 +13,16 @@ from api.extras.retry import (
 from tenacity import Retrying
 
 
-def _server_error() -> APIServerError:
-    return APIServerError("boom")
+def _server_error() -> APIServerFault:
+    return APIServerFault("boom")
 
 
-def _response_error(status: int) -> APIResponseError:
-    return APIResponseError("resp", status_code=status)
+def _response_error(status: int) -> APIResponseFault:
+    return APIResponseFault("resp", status_code=status)
 
 
-def _connection_error() -> APIConnectionError:
-    return APIConnectionError("net", url="https://x", cause=OSError("net"))
+def _connection_error() -> APIConnectionFailed:
+    return APIConnectionFailed("net", url="https://x", cause=OSError("net"))
 
 
 # ---------------------------------------------------------------------------
@@ -31,7 +31,7 @@ def _connection_error() -> APIConnectionError:
 
 
 def test_server_error_is_retryable() -> None:
-    """GIVEN an APIServerError
+    """GIVEN an APIServerFault
     WHEN I check retryability
     THEN the result is True.
     """
@@ -40,7 +40,7 @@ def test_server_error_is_retryable() -> None:
 
 @pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
 def test_response_error_with_forcelist_status_is_retryable(status: int) -> None:
-    """GIVEN an APIResponseError whose status is in the forcelist
+    """GIVEN an APIResponseFault whose status is in the forcelist
     WHEN I check retryability
     THEN the result is True.
     """
@@ -49,7 +49,7 @@ def test_response_error_with_forcelist_status_is_retryable(status: int) -> None:
 
 @pytest.mark.parametrize("status", [400, 401, 403, 404, 422])
 def test_response_error_outside_forcelist_is_not_retryable(status: int) -> None:
-    """GIVEN an APIResponseError whose status is outside the forcelist
+    """GIVEN an APIResponseFault whose status is outside the forcelist
     WHEN I check retryability
     THEN the result is False.
     """
@@ -57,7 +57,7 @@ def test_response_error_outside_forcelist_is_not_retryable(status: int) -> None:
 
 
 def test_connection_error_is_retryable() -> None:
-    """GIVEN an APIConnectionError
+    """GIVEN an APIConnectionFailed
     WHEN I check retryability
     THEN the result is True.
     """
@@ -90,7 +90,7 @@ def test_generic_value_error_is_not_retryable() -> None:
 
 def test_custom_forcelist_excludes_default_statuses() -> None:
     """GIVEN a custom forcelist that omits 500
-    WHEN I check an APIResponseError with status 500
+    WHEN I check an APIResponseFault with status 500
     THEN the result is False.
     """
     assert is_api_retryable_error(_response_error(500), status_forcelist=(429,)) is False
@@ -98,7 +98,7 @@ def test_custom_forcelist_excludes_default_statuses() -> None:
 
 def test_custom_forcelist_includes_extra_status() -> None:
     """GIVEN a custom forcelist that includes 418
-    WHEN I check an APIResponseError with status 418
+    WHEN I check an APIResponseFault with status 418
     THEN the result is True.
     """
     assert is_api_retryable_error(_response_error(418), status_forcelist=(418,)) is True

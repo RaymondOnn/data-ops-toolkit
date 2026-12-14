@@ -3,7 +3,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from metaclasses.registry import FunctionRegistry
 
-from database.sql.exceptions import SQLCompilationError
+from database.sql.exceptions import SQLCompilationFailed
 
 
 class SQLOperationType(StrEnum):
@@ -66,13 +66,13 @@ class SQLOperation(
             The compiled SQL string.
 
         Raises:
-            SQLCompilationError: If operation_type is not registered or template is missing.
+            SQLCompilationFailed: If operation_type is not registered or template is missing.
         """
         key = str(operation_type)
         try:
             return cls.invoke(key, compiler, *args, **kwargs)
         except KeyError as e:
-            raise SQLCompilationError(
+            raise SQLCompilationFailed(
                 f"Unsupported SQL operation: '{key}' for dialect '{compiler.dialect}'."
             ) from e
 

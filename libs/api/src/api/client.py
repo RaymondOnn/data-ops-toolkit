@@ -8,7 +8,7 @@ import niquests
 from utils.packages import import_class
 
 from .auth import AuthConfig, BaseAuth
-from .exceptions import APIConnectionError, raise_for_api_status
+from .exceptions import APIConnectionFailed, raise_for_api_status
 from .extras.retry import build_api_retrier
 from .hooks import Hooks, NoOpHooks
 from .types import Request
@@ -231,7 +231,7 @@ class RESTClient:
                 except niquests.RequestException as err:
                     # Hook fires before retry decision — sees every transient failure.
                     self.hooks.on_retry(resolved_req, err, attempt_number)
-                    raise APIConnectionError(
+                    raise APIConnectionFailed(
                         f"Network failure on {http_method.value} {url}",
                         url=url,
                         cause=err,
@@ -250,7 +250,7 @@ class RESTClient:
                 return response
 
         # Unreachable: with-attempt either returns or raises.
-        raise APIConnectionError(f"Request to '{url}' failed after retries.")
+        raise APIConnectionFailed(f"Request to '{url}' failed after retries.")
 
     # ---------------------------------------------------------------- shortcuts
     def get(self, path_or_url: str, **kwargs) -> niquests.Response:

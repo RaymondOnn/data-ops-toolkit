@@ -1,25 +1,29 @@
 """Custom exceptions for network diagnostics."""
 
+from typing import ClassVar
 
-class NetworkDiagnosticError(Exception):
+from errors import ErrorDomain, TerminalError
+
+
+class NetworkDiagnosticFault(TerminalError):
     """Base exception for network diagnostic errors."""
 
-    pass
+    domain: ClassVar[ErrorDomain] = ErrorDomain.INFRA
 
 
-class CheckDependencyError(NetworkDiagnosticError):
+class CheckDependencyFailed(NetworkDiagnosticFault):
     """Raised when a diagnostic check dependency fails."""
 
     pass
 
 
-class CheckExecutionError(NetworkDiagnosticError):
+class CheckExecutionFailed(NetworkDiagnosticFault):
     """Raised when a diagnostic check fails to execute."""
 
     pass
 
 
-class ReporterError(NetworkDiagnosticError):
+class ReporterFailed(NetworkDiagnosticFault):
     """Raised when a reporter fails to output results."""
 
     pass

@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock
 
+from errors import TransientError
 from ingestion.core.models.states import (
     ExpiredState,
     FailureOutcome,
@@ -10,7 +11,6 @@ from ingestion.core.models.states import (
 )
 from ingestion.core.models.task import ExecutionStatus
 from ingestion.utils.exceptions import TryAgainLater
-from utils.exceptions import TransientError
 
 
 def test_success_state_applicability(mock_task):

@@ -1,6 +1,6 @@
 """Metadata SQL operation compilation functions."""
 
-from database.sql.exceptions import SQLCompilationError
+from database.sql.exceptions import SQLCompilationFailed
 
 from .base import CompilesSQL, SQLOperation, SQLOperationType
 from .utils import parse_table_components
@@ -18,7 +18,7 @@ def _compile_table_exists(
     template_str = compiler.template.metadata.get("table_exists")
 
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'exist' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -36,7 +36,7 @@ def _compile_get_columns(
     template_str = compiler.template.metadata.get("columns")
 
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'columns' template configured for dialect '{compiler.dialect}'."
         )
 

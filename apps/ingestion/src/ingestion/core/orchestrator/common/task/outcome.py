@@ -5,14 +5,16 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, runtime_checkable
 
 import msgspec
 from clients.base import ClientCantConnect
+from errors import (
+    ErrorDisposition,
+    ErrorDomain,
+    HostUnreachable,
+    TransientError,
+)
 from loguru import logger
 from msgspec import Struct, field
 from resilience.circuit_breaker.base import CircuitOpen
 from utils.dates import current_timestamp
-from utils.exceptions import (
-    HostUnreachable,
-    TransientError,
-)
 
 from ingestion.core.contexts.task import START_STEP_ID
 from ingestion.core.models.task import (
@@ -54,6 +56,8 @@ class ExceptionContext(Struct, frozen=True):
     message: str
     payload: dict[str, Any] = field(default_factory=dict)
     traceback: str | None = None
+    disposition: ErrorDisposition | None = None
+    domain: ErrorDomain | None = None
 
     def is_a(self, *types: type) -> bool:
         """True if error_type names any of the given classes."""
@@ -73,6 +77,10 @@ class ExceptionContext(Struct, frozen=True):
             message=result.error_message or "",
             payload=dict(result.error_payload),
             traceback=result.error_traceback,
+            disposition=(
+                ErrorDisposition(result.error_disposition) if result.error_disposition else None
+            ),
+            domain=ErrorDomain(result.error_domain) if result.error_domain else None,
         )
 
 

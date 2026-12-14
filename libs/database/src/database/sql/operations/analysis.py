@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from database.sql.exceptions import SQLCompilationError
+from database.sql.exceptions import SQLCompilationFailed
 
 from .base import CompilesSQL, SQLOperation, SQLOperationType
 from .utils import append_where_clause, format_fields, format_table_ref
@@ -22,7 +22,7 @@ def _compile_select(
 
     template_str = compiler.template.analysis.get("select")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'select' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -44,7 +44,7 @@ def _compile_count(
 
     template_str = compiler.template.analysis.get("count")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'count' template configured for dialect '{compiler.dialect}'."
         )
 
@@ -69,7 +69,7 @@ def _compile_minus(
     """Compiles a set difference query comparing ref_table against other_table."""
     template_str = compiler.template.analysis.get("minus")
     if not template_str:
-        raise SQLCompilationError(
+        raise SQLCompilationFailed(
             f"No 'minus' template configured for dialect '{compiler.dialect}'."
         )
 

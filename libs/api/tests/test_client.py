@@ -14,7 +14,7 @@ from api.client import (
     RetryConfig,
     _parse_method,
 )
-from api.exceptions import APIConnectionError, APINotFoundError
+from api.exceptions import APIConnectionFailed, APIResourceNotFound
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -291,11 +291,11 @@ def test_request_calls_on_request_and_on_response(
 def test_request_raises_and_closes_response_on_4xx_by_default() -> None:
     """GIVEN a session returning 404 and validate_status=True
     WHEN I call get
-    THEN the response is closed and APINotFoundError propagates.
+    THEN the response is closed and APIResourceNotFound propagates.
     """
     resp = FakeResponse(status_code=404)
     client = _client(FakeSession(resp))
-    with pytest.raises(APINotFoundError):
+    with pytest.raises(APIResourceNotFound):
         client.get("/users")
     assert resp.closed is True
 
@@ -316,14 +316,14 @@ def test_request_wraps_network_error_in_api_connection_error(
 ) -> None:
     """GIVEN a session that raises niquests.RequestException
     WHEN I call get
-    THEN an APIConnectionError is raised and on_retry fires.
+    THEN an APIConnectionFailed is raised and on_retry fires.
     """
 
     def fail():
         raise niquests.RequestException("boom")
 
     client = _client(FakeSession(fail), hooks=recording_hooks)
-    with pytest.raises(APIConnectionError):
+    with pytest.raises(APIConnectionFailed):
         client.get("/users")
     retries = [e for e in recording_hooks.events if e[0] == "retry"]
     assert len(retries) == 1
@@ -357,7 +357,7 @@ def test_request_with_retry_then_failure_still_raises(
 ) -> None:
     """GIVEN a retrier that yields two attempts and a session that always fails
     WHEN I call get
-    THEN APIConnectionError propagates after the retrier exhausts.
+    THEN APIConnectionFailed propagates after the retrier exhausts.
     """
 
     def fail():
@@ -368,7 +368,7 @@ def test_request_with_retry_then_failure_still_raises(
         hooks=recording_hooks,
         retrier=RetryOnceThenRaiseRetrier(),
     )
-    with pytest.raises(APIConnectionError):
+    with pytest.raises(APIConnectionFailed):
         client.get("/users")
 
 

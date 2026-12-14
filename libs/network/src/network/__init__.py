@@ -10,21 +10,21 @@ from pathlib import Path
 
 from .core import DiagnosticResult, NetworkDoctor
 from .exceptions import (
-    CheckDependencyError,
-    CheckExecutionError,
-    NetworkDiagnosticError,
-    ReporterError,
+    CheckDependencyFailed,
+    CheckExecutionFailed,
+    NetworkDiagnosticFault,
+    ReporterFailed,
 )
 
 __version__ = "1.0.0"
 
 __all__ = [
-    "CheckDependencyError",
-    "CheckExecutionError",
+    "CheckDependencyFailed",
+    "CheckExecutionFailed",
     "DiagnosticResult",
-    "NetworkDiagnosticError",
+    "NetworkDiagnosticFault",
     "NetworkDoctor",
-    "ReporterError",
+    "ReporterFailed",
 ]
 
 

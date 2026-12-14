@@ -5,7 +5,7 @@ import polars as pl
 import pytest
 from clickhouse_connect.driver.exceptions import DatabaseError
 from database.clients.clickhouse import ClickhouseClient, get_error_code
-from utils.exceptions import AuthFailure, HostUnreachable
+from errors import AuthFailure, HostUnreachable
 
 
 class TestClickhouseClient:
