@@ -5,9 +5,9 @@ from clients.base import ClientCantConnect
 from credentials.provider.provider import SecretProvider
 from credentials.secret import Secret
 from errors import AuthFailure, HostUnreachable
-from ingestion.services.base import Service
-from ingestion.services.contracts import Archive, Sink, Source
-from ingestion.utils.exceptions import TryAgainLater
+from ingestion.services.connectors.base import Service
+from ingestion.services.connectors.contracts import Archive, Sink, Source
+from ingestion.utils.exceptions import ServiceUnavailable
 from loguru import logger
 from metaclasses.registry import load_package_modules
 from resilience.circuit_breaker.base import CircuitOpen
@@ -61,7 +61,7 @@ class ServiceFactory:
         try:
             return Service.create(key=lookup_key, name=name, **resolved_config)
         except (HostUnreachable, ClientCantConnect, CircuitOpen) as e:
-            raise TryAgainLater(
+            raise ServiceUnavailable(
                 reason=f"Service '{lookup_key}' unavailable: {e}",
                 service_name=name,
                 wait_seconds=300,

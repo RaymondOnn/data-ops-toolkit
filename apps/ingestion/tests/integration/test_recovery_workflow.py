@@ -62,7 +62,7 @@
 #     # 1. Create a failed task with exhausted retries
 #     run_id = "exhausted-run"
 #     ident = "job:ds:2024-01-01"
-#     folder = runtime.exec_ctx.failed_path / ident / run_id
+#     folder = runtime.exec_ctx.workspace.failed_path / ident / run_id
 #     folder.mkdir(parents=True)
 
 #     from ingestion.utils.constants import CONFIG_FILENAME, MANIFEST_FILENAME

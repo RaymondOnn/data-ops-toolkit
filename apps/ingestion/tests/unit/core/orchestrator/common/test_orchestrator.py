@@ -17,8 +17,8 @@ class TestOrchestratorReconciliation:
         builder = MagicMock()
         exec_ctx = MagicMock()
         builder.build_execution_context.return_value = exec_ctx
-        exec_ctx.workspace_dir = MagicMock()
-        exec_ctx.provider_config = {}
+        exec_ctx.app.workspace_dir = MagicMock()
+        exec_ctx.app.secret_provider = {}
 
         state_hub = MagicMock()
         task_manager = MagicMock()

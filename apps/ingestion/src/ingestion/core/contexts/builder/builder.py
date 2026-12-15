@@ -53,13 +53,21 @@ _STEP_ID = re.compile(r"[A-Za-z_]\w*")
 
 register_env_resolver()  # ${env:NAME} / ${env:NAME,default}
 
-# app.yaml keys whose ExecutionContext field has a different name.
-_APP_TO_EXEC = {
-    "secret_provider": "provider_config",
-    "cache": "cache_config",
-    "task_queue": "task_queue_config",
-    "quarantine": "quarantine_config",
-}
+# app.yaml keys that configure a run (ExecutionContext) rather than the application
+# (AppConfig). Everything else in app.yaml is decoded strictly into AppConfig, whose
+# field names match the yaml keys.
+_RUN_KEYS = frozenset(
+    {
+        "ray_mode",
+        "always_on",
+        "code_pex_path",
+        "deps_pex_path",
+        "disable_self_healing",
+        "stop_at_ts",
+        "drain_timeout_secs",
+        "max_retries",
+    }
+)
 
 
 # ---------------------------------------------------------------------------
@@ -281,28 +289,27 @@ class TaskContextBuilder:
     ) -> ExecutionContext:
         """Build the global ExecutionContext from resolved application settings.
 
-        Decoding is strict: an app.yaml key that ExecutionContext does not define
-        raises instead of being ignored. Absent or null keys use the struct defaults.
+        app.yaml is split into run settings (``_RUN_KEYS``) and application settings.
+        Decoding is strict: an app.yaml key that neither ExecutionContext nor AppConfig
+        defines raises instead of being ignored. Absent or null keys use the struct defaults.
         """
-        s = dict(self.app_settings)
-        meta_db = s.pop("meta_db", None) or {}
+        s = {k: v for k, v in self.app_settings.items() if v is not None}  # `key:` -> default
 
         workspace = Path(s.pop("workspace_dir", DEFAULT_WORKSPACE_DIR)).expanduser().resolve()
         if create_dirs:
             workspace.mkdir(parents=True, exist_ok=True)
 
-        fields: dict[str, Any] = {_APP_TO_EXEC.get(k, k): v for k, v in s.items()}
-        fields.update(
-            workspace_dir=str(workspace),
-            execution_mode=mode.value,
-            env=self.env,
-            metadata_db_config=meta_db.get("connection") or {},
-        )
-        fields = {k: v for k, v in fields.items() if v is not None}  # `key:` -> default
-        if "ray_mode" in fields:
-            fields["ray_mode"] = str(fields["ray_mode"]).lower()
+        run = {k: s.pop(k) for k in _RUN_KEYS & s.keys()}
+        if "ray_mode" in run:
+            run["ray_mode"] = str(run["ray_mode"]).lower()
 
-        return msgspec.convert(fields, ExecutionContext, strict=False, dec_hook=_dec_hook)
+        app_fields = {**s, "workspace_dir": str(workspace), "env": self.env}
+        return msgspec.convert(
+            {**run, "execution_mode": mode.value, "app": app_fields},
+            ExecutionContext,
+            strict=False,
+            dec_hook=_dec_hook,
+        )
 
     def build(
         self,

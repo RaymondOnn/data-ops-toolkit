@@ -21,16 +21,15 @@ def assemble_runtime(
     Assembles the Orchestrator components for testing or advanced use cases.
     This allows for manual wiring of dependencies and is not intended for general use.
     """
-    exec_ctx.provider_config = builder.app_settings.get("secret_provider") or {}
-    ServiceFactory.get_provider(exec_ctx.provider_config)
-    metastore_tables = exec_ctx.metastore()
-    metastore = Metastore(**exec_ctx.metadata_db_config)
+    # exec_ctx.app.secret_provider = builder.app_settings.get("secret_provider") or {}
+    ServiceFactory.get_provider(exec_ctx.app.secret_provider)
+    metastore = Metastore(**exec_ctx.app.metadata_db_config)
 
     # 1. Build common baseline infrastructure
-    timeout_monitor = TimeoutMonitor(exec_history=metastore_tables.history)
+    timeout_monitor = TimeoutMonitor(exec_history=metastore.tables.history)
     base_state_store = StateHub(exec_ctx=exec_ctx, metastore=metastore)
     task_cache = TaskCache(
-        cache_config=exec_ctx.cache_config,
+        cache_config=exec_ctx.app.cache,
         prefix=f"{CACHE_TASK_NAMESPACE}:",
         state_hub=base_state_store,
     )

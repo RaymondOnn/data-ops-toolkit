@@ -64,20 +64,20 @@ class Executor:
         LOG.trace(
             "[DISPATCH] executor init",
             worker_id=worker_id,
-            workspace=str(exec_ctx.workspace_dir),
+            workspace=str(exec_ctx.app.workspace_dir),
         )
         self.worker_id = worker_id
         self.exec_ctx = exec_ctx
 
-        cache_config = self.exec_ctx.cache_config
+        cache_config = self.exec_ctx.app.cache
         self.cache = TaskCache(cache_config=cache_config, prefix=f"{CACHE_TASK_NAMESPACE}:")
-        self.queue = TaskQueue(self.exec_ctx.task_queue_config)
+        self.queue = TaskQueue(self.exec_ctx.app.task_queue)
         self.current_metadata: TaskMetadata | None = None
-        self.system = SystemMonitor(self.exec_ctx.workspace_dir)
+        self.system = SystemMonitor(self.exec_ctx.app.workspace_dir)
 
-        # configure_service_breakers(snapshot_dir=self.exec_ctx.health_path)
+        # configure_service_breakers(snapshot_dir=self.exec_ctx.workspace.health_path)
         get_service_breakers()
-        ServiceFactory.get_provider(self.exec_ctx.provider_config)
+        ServiceFactory.get_provider(self.exec_ctx.app.secret_provider)
         LOG.trace("[DISPATCH] executor ready", worker_id=worker_id)
 
     def execute_stage(self, cache_key: str) -> None:

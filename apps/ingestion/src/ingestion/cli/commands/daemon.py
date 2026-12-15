@@ -93,7 +93,7 @@ def start_orchestrator(
 #     """
 #     exec_ctx = TaskContextBuilder().build_execution_context()
 
-#     if not exec_ctx.lock_file.exists():
+#     if not exec_ctx.workspace.lock_file.exists():
 #         typer.secho("⚠️ Orchestrator daemon is not running.", fg="yellow")
 #         return
 

@@ -22,7 +22,7 @@ class TryAgainLater(TransientError):
 
     def __init__(self, reason: str, wait_seconds: int = 30, service_name: str | None = None):
         """
-        Initialize the retry signal.
+        Start the retry signal.
 
         Args:
             reason: The reason for requiring a retry.
@@ -45,7 +45,7 @@ class RollbackRequired(ControlFlowError):
 
     def __init__(self, target_step_id: str, reason: str):
         """
-        Initialize the rollback signal.
+        Start the rollback signal.
 
         Args:
             target_step_id: The ID of the step to rollback to.

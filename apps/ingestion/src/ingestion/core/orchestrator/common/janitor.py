@@ -37,7 +37,7 @@ class Janitor:
         self.exec_ctx = exec_ctx
         self._get_active_tasks = active_tasks_fn
         self._enqueue = enqueue_fn
-        self.exec_ctx.failed_path.mkdir(parents=True, exist_ok=True)
+        self.exec_ctx.workspace.failed_path.mkdir(parents=True, exist_ok=True)
 
     def _transition(
         self,
@@ -204,16 +204,21 @@ class Janitor:
         """
         roots: list[Path] = []
         if expired:
-            roots.append(self.exec_ctx.active_path)
+            roots.append(self.exec_ctx.workspace.active_path)
         if older_than_days is not None:
             roots.extend(
-                p for p in (self.exec_ctx.active_path, self.exec_ctx.failed_path) if p not in roots
+                p
+                for p in (
+                    self.exec_ctx.workspace.active_path,
+                    self.exec_ctx.workspace.failed_path,
+                )
+                if p not in roots
             )
         return roots
 
     def _expiry_reason(self, folder: Path, now: float) -> str | None:
         """Return a purge reason if the task is active and past its expiry."""
-        if not folder.is_relative_to(self.exec_ctx.active_path):
+        if not folder.is_relative_to(self.exec_ctx.workspace.active_path):
             return None
 
         try:
@@ -292,7 +297,10 @@ class Janitor:
     def scan_task_folders(self, roots: list[Path] | None = None) -> Iterable[Path]:
         """Scan for task folders containing manifests."""
         if roots is None:
-            roots = [self.exec_ctx.active_path, self.exec_ctx.failed_path]
+            roots = [
+                self.exec_ctx.workspace.active_path,
+                self.exec_ctx.workspace.failed_path,
+            ]
 
         for root in roots:
             if root.exists():
@@ -302,12 +310,12 @@ class Janitor:
     @log_dry_run
     def _wipe_workspace(self) -> None:
         """Delete entire workspace root directories."""
-        paths = list(self.exec_ctx.get_managed_directories())
-        if self.exec_ctx.lock_file.exists():
-            paths.append(self.exec_ctx.lock_file)
+        paths = list(self.exec_ctx.workspace.managed_directories())
+        if self.exec_ctx.workspace.lock_file.exists():
+            paths.append(self.exec_ctx.workspace.lock_file)
 
         for path in paths:
-            if not path.exists() or path == self.exec_ctx.workspace_dir:
+            if not path.exists() or path == self.exec_ctx.app.workspace_dir:
                 continue
 
             try:

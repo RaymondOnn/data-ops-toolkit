@@ -209,8 +209,8 @@ Optimize folder structure for LLM assistance (Others) — Make this a pure move/
 
 Phase 2: Error, Monitoring & Queue Foundations
 TryAgainLater, ServiceMonitor, TimeoutMonitor, and Alerts all depend on your exception and retry model. Doing these in order prevents rework.
-5. Improve error handling & custom exceptions (Refactors) — Establish the exception hierarchy first.
-6. Refactor TryAgainLater (Refactors) — Align with the new exception hierarchy.
+5. [DONE] Improve error handling & custom exceptions (Refactors) — Establish the exception hierarchy first.
+6. [DONE] Refactor TryAgainLater (Refactors) — Align with the new exception hierarchy.
 7. [DONE] Refactor ServiceMonitor (Refactors) — Build on the cleaned-up retry/error types.
 8. Rework TimeoutMonitor: timeout vs duration thresholds (Refactors) — Clean, isolated PR once monitor conventions are set.
 9. Task queue: declare persisted jobs on init + clear option (Refactors) — Strong crash-recovery story for a portfolio review.

@@ -14,7 +14,7 @@ class TestTaskSession:
         """Provides a mocked Executor instance."""
         executor = MagicMock()
         executor.worker_id = "worker-123"
-        executor.exec_ctx.workspace_dir = MagicMock()
+        executor.exec_ctx.app.workspace_dir = MagicMock()
         executor.exec_ctx.is_prod = False
         return executor
 

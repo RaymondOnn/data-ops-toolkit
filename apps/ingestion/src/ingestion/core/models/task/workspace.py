@@ -124,7 +124,7 @@ class TaskWorkspace:
             Path: Activity data vault path or specific partition folder path.
         """
         base_path = (
-            self.exec_ctx.data_path
+            self.exec_ctx.workspace.data_path
             / self.job_id
             / self.dataset_id
             / self.partition_date
@@ -174,8 +174,8 @@ class TaskWorkspace:
         Raises ValueError if the path is not under any known category root.
         """
         roots = {
-            WorkspaceCategory.ACTIVE: exec_ctx.active_path,
-            WorkspaceCategory.FAILED: exec_ctx.failed_path,
+            WorkspaceCategory.ACTIVE: exec_ctx.workspace.active_path,
+            WorkspaceCategory.FAILED: exec_ctx.workspace.failed_path,
         }
         for cat, root in roots.items():
             if path.is_relative_to(root):
@@ -218,7 +218,8 @@ class TaskWorkspace:
 
         # Delete orphaned config seed
         root_config = (
-            self.exec_ctx.active_path / f"{self._identity.key}:{self.run_id}_{CONFIG_FILENAME}"
+            self.exec_ctx.workspace.active_path
+            / f"{self._identity.key}:{self.run_id}_{CONFIG_FILENAME}"
         )
         root_config.unlink(missing_ok=True)
 
@@ -231,7 +232,7 @@ class TaskWorkspace:
 
                 # Clean up empty parent directories
                 for parent in data_root.parents:
-                    if parent == self.exec_ctx.data_path:
+                    if parent == self.exec_ctx.workspace.data_path:
                         break
                     try:
                         if not any(parent.iterdir()):

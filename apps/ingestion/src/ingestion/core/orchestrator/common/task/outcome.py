@@ -34,10 +34,13 @@ from ingestion.utils.dates import epoch_to_iso
 from ingestion.utils.exceptions import (
     OutOfDiskSpace,
     # RollbackRequired,
+    ServiceUnavailable,
     TryAgainLater,
 )
 
 if TYPE_CHECKING:
+    from resilience.policy import RetryPolicy
+
     from ingestion.core.orchestrator.common.task.types import TaskMetadata, TaskResult
     from ingestion.extras.quarantine.types import QuarantineResult
 
@@ -113,6 +116,7 @@ class TaskOutcome(Protocol):
 
 _RETRYABLE_EXCEPTIONS = frozenset(
     {
+        ServiceUnavailable.__name__,
         TryAgainLater.__name__,
         TransientError.__name__,
         HostUnreachable.__name__,
@@ -123,10 +127,14 @@ _RETRYABLE_EXCEPTIONS = frozenset(
 )
 
 
-def is_retryable(workspace: TaskWorkspace, exc_ctx: ExceptionContext) -> bool:
+def is_retryable(
+    workspace: TaskWorkspace,
+    exc_ctx: ExceptionContext,
+    policy: RetryPolicy,
+) -> bool:
     """Check if error is retryable."""
     manifest = TaskManifestFile.load(workspace)
-    if manifest.retry_count >= 3:
+    if not policy.allows(manifest.retry_count):
         LOG.debug(f"Retry exhausted for {manifest.run_id} (attempts={manifest.retry_count})")
         return False
 
@@ -136,7 +144,9 @@ def is_retryable(workspace: TaskWorkspace, exc_ctx: ExceptionContext) -> bool:
         LOG.debug(f"Retry refused: past midnight for {manifest.run_id}")
         return False
 
-    return exc_ctx.type in _RETRYABLE_EXCEPTIONS
+    return (
+        exc_ctx.disposition is ErrorDisposition.TRANSIENT or exc_ctx.type in _RETRYABLE_EXCEPTIONS
+    )
 
 
 def is_complete(task: Task, workspace: TaskWorkspace) -> bool:
@@ -252,6 +262,9 @@ class QuarantineOutcome:
 class RetryOutcome:
     status = ExecutionStatus.RETRY
 
+    def __init__(self, policy: RetryPolicy) -> None:
+        self.policy = policy
+
     def evaluate(
         self, task: Task, workspace: TaskWorkspace, exc_ctx: ExceptionContext
     ) -> OutcomeResolution:
@@ -263,7 +276,7 @@ class RetryOutcome:
         )
         manifest = TaskManifestFile.load(workspace)
         retry_count = manifest.retry_count
-        wait_secs = exc_ctx.payload.get("wait_seconds", min(600, (2**retry_count) * 30))
+        wait_secs = self.policy.delay(retry_count, hint=exc_ctx.payload.get("wait_seconds"))
         remarks = f"Transient error, retrying (attempt {retry_count + 1})"
 
         retry_info = RetryInfo(

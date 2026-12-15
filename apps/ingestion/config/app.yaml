@@ -27,6 +27,13 @@ default:
   meta_db:
     connection: ${services.clickhouse}
 
+  # Retry policy for transient task failures (e.g. TryAgainLater, connection errors).
+  # Blocked states (disk pressure, service outage) are not governed by this.
+  retry:
+    max_retries: 3      # retries after the first attempt, so up to 4 attempts in total
+    min_backoff: 30     # seconds before the first retry; doubles each time (30, 60, 120, ...)
+    max_backoff: 600    # cap in seconds; also caps an exception's own wait hint
+
   # timeouts:
   #   total: 45m  # Override the job-level budget
   #   activity: # Per-activity timeouts

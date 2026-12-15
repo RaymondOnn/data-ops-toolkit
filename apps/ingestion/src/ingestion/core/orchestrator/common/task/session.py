@@ -85,7 +85,7 @@ class TaskSession:
         )
         self._context_manager.__enter__()
 
-        log_dir = self.exec_ctx.workspace_dir / "logs"
+        log_dir = self.exec_ctx.app.workspace_dir / "logs"
         log_dir.mkdir(parents=True, exist_ok=True)
         log_name = log_dir / (f"{self.task_ref.id_key}_{run_id}.jsonl".replace(":", "_"))
 
