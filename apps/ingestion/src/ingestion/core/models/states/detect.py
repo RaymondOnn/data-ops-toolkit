@@ -49,7 +49,7 @@ class ZombieState(DetectedState):
             return False
 
         # 3. Manifest file recently modified?
-        run_path = find_path(exec_ctx.active_path, metadata.run_id)
+        run_path = find_path(exec_ctx.workspace.active_path, metadata.run_id)
         if run_path and cls._is_manifest_recent(run_path):
             return False
 

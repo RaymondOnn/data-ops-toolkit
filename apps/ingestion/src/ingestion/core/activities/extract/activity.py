@@ -91,7 +91,7 @@ class ExtractActivity(Activity[ExtractConfig]):
         start_ts = current_timestamp(naive=True)
         extractor: DataExtractor = Extractor.create(self.config.connection["type"])
         data_dir = workspace.reset_data_dir(self.step_id)
-        metastore = workspace.exec_ctx.metastore()
+        metastore = workspace.exec_ctx.app.metastore()()
 
         # 1. Determine target date partitions to extract (e.g. catch-up days)
         cursor = self._init_cursor(reader=metastore.checkpoints, ctx=ctx)
@@ -247,10 +247,10 @@ class ExtractActivity(Activity[ExtractConfig]):
                 source=partition_resource,
                 data_dir=data_dir,
                 partition_key=p_date,
-                target_error_rate=workspace.exec_ctx.quarantine_config.target_error_rate,
-                min_sample_size=workspace.exec_ctx.quarantine_config.min_sample_size,
-                hard_count_limit=workspace.exec_ctx.quarantine_config.hard_count_limit,
-                max_consecutive_rejects=workspace.exec_ctx.quarantine_config.max_consecutive_rejects,
+                target_error_rate=workspace.exec_ctx.app.quarantine.target_error_rate,
+                min_sample_size=workspace.exec_ctx.app.quarantine.min_sample_size,
+                hard_count_limit=workspace.exec_ctx.app.quarantine.hard_count_limit,
+                max_consecutive_rejects=workspace.exec_ctx.app.quarantine.max_consecutive_rejects,
             ),
             alert_handlers=self._alert_handlers,
         )
@@ -372,7 +372,7 @@ class ExtractActivity(Activity[ExtractConfig]):
             partition_date=p_date,
             job_id=ctx.job_id,
             workspace=str(ctx.workspace_dir),
-            monitor_params={"snapshot_dir": str(workspace.exec_ctx.health_path)},
+            monitor_params={"snapshot_dir": str(workspace.exec_ctx.workspace.health_path)},
             sql_context=self.config.sql_context,
             columns=self.config.columns,
             batch_size=self.config.batch_size,

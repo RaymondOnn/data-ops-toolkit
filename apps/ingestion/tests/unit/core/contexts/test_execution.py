@@ -22,11 +22,11 @@ def test_managed_directories(exec_ctx):
     WHEN get_managed_directories is called
     THEN it should yield all required system paths including active, signals, and FAILED
     """
-    dirs = list(exec_ctx.get_managed_directories())
-    assert exec_ctx.active_path in dirs
+    dirs = list(exec_ctx.workspace.managed_directories())
+    assert exec_ctx.workspace.active_path in dirs
     assert exec_ctx.signal_path in dirs
-    assert exec_ctx.failed_path in dirs
-    assert (exec_ctx.workspace_dir / "HOLD") in dirs
+    assert exec_ctx.workspace.failed_path in dirs
+    assert (exec_ctx.app.workspace_dir / "HOLD") in dirs
 
 
 def test_get_run_path(exec_ctx):
@@ -43,7 +43,7 @@ def test_get_run_path(exec_ctx):
         run_id="run_123",
     )
 
-    expected = exec_ctx.workspace_dir / "ACTIVE" / "test_job:test_ds:2024-01-01" / "run_123"
+    expected = exec_ctx.app.workspace_dir / "ACTIVE" / "test_job:test_ds:2024-01-01" / "run_123"
     assert path == expected
 
 
@@ -87,5 +87,5 @@ def test_is_prod_logic(exec_ctx):
     WHEN is_prod is checked
     THEN it should return True
     """
-    exec_ctx.env = "prod"
+    exec_ctx.app.env = "prod"
     assert exec_ctx.is_prod is True

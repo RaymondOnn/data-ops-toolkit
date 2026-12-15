@@ -287,7 +287,7 @@ test_app = typer.Typer(help="Testing and validation utilities")
 #     runtime = assemble_runtime(exec_ctx, builder)
 
 #     # Don't allow simulations with active daemon (except kill test)
-#     if exec_ctx.lock_file.exists() and scenario != ScenarioType.KILL_DAEMON:
+#     if exec_ctx.workspace.lock_file.exists() and scenario != ScenarioType.KILL_DAEMON:
 #         typer.secho(
 #             "🚨 Daemon is running. Stop it before running simulations.", fg="red"
 #         )

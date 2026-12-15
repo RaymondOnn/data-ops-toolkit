@@ -20,7 +20,7 @@ from api.exceptions import (
     APIResponseFault,
     APIServerFault,
 )
-from resilience.retry import build_retrier as _build_tenacity_retrier
+from resilience.retry.retry import build_retrier as _build_tenacity_retrier
 from tenacity import Retrying
 
 LOG = logging.getLogger("retry.api")

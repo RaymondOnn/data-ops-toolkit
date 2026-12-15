@@ -48,7 +48,7 @@ def test_disk_full_halts_task_execution(runtime, tmp_path):
 
     # Verify the task was moved to the FAILED directory
     assert "FAILED" in str(task.workspace.path)
-    assert not (runtime.exec_ctx.active_path / task.workspace.path.name).exists()
+    assert not (runtime.exec_ctx.workspace.active_path / task.workspace.path.name).exists()
 
     # Cleanup: Verify the mock doesn't affect other tests
     # (though autouse fixtures should handle this)

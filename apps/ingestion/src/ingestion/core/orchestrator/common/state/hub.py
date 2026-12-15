@@ -45,7 +45,7 @@ class StateHub:
 
         """
         self.exec_ctx = exec_ctx
-        self.workspace_dir = exec_ctx.state_path
+        self.workspace_dir = exec_ctx.workspace.state_path
         self.workspace_dir.mkdir(parents=True, exist_ok=True)
 
         self.store = StateStore(exec_ctx)
@@ -106,7 +106,7 @@ class StateHub:
 
         resolved_path = Path(folder_path)
         if not resolved_path.exists():
-            resolved = find_path(self.exec_ctx.workspace_dir, str(folder_path))
+            resolved = find_path(self.exec_ctx.app.workspace_dir, str(folder_path))
             if not resolved:
                 LOG.warning(f"Could not resolve path for manifest sync: {folder_path}")
                 return
@@ -130,7 +130,7 @@ class StateHub:
         Returns:
             Path | None: The absolute path if found.
         """
-        path = find_path(self.exec_ctx.workspace_dir, identifier)
+        path = find_path(self.exec_ctx.app.workspace_dir, identifier)
         if path and path.exists():
             LOG.trace("Found task path", identifier=identifier, path=str(path))
         else:

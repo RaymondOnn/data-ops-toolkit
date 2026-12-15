@@ -54,7 +54,7 @@ def clean_workspace(
 
     if all_data:
         # Verify if daemon is holding the system lock
-        if runtime.exec_ctx.lock_file.exists():
+        if runtime.exec_ctx.workspace.lock_file.exists():
             typer.secho(
                 "🚨 ERROR: Daemon is running. Stop it before 'clean --all'.",
                 fg="red",

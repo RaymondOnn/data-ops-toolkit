@@ -244,7 +244,7 @@ class WriteActivity(Activity[WriteConfig]):
         writer = DataWriter()
         final_columns = writer.reconcile_schema(
             sink=self.sink,
-            recorder=workspace.exec_ctx.metastore().schema,
+            recorder=workspace.exec_ctx.app.metastore()().schema,
             target=self.config.target,
             create_table_ddl=self.config.create_table_ddl,
             add_new_columns=self.config.add_new_columns,

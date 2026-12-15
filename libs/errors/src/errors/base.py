@@ -57,7 +57,7 @@ class Error(Exception):
         service_name: str | None = None,
         context: Mapping[str, object] | None = None,
     ) -> None:
-        """Initialize the error with optional structured metadata."""
+        """Create an instance of the error with optional structured metadata."""
         self.code = code
         self.service_name = service_name
         self.context: Mapping[str, object] = (

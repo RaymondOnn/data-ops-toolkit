@@ -262,7 +262,7 @@
 
 #         for i in range(5):
 #             run_id = f"fail-test-{i}-{int(time.time())}"
-#             path = self.orchestrator.exec_ctx.failed_path / f"sim:job:{i}" / run_id
+#             path = self.orchestrator.exec_ctx.workspace.failed_path / f"sim:job:{i}" / run_id
 #             path.mkdir(parents=True, exist_ok=True)
 
 #             manifest = TaskManifest(
@@ -330,7 +330,7 @@
 #                 start_new_session=True,
 #             )
 #             for _ in range(10):
-#                 if self.orchestrator.exec_ctx.lock_file.exists():
+#                 if self.orchestrator.exec_ctx.workspace.lock_file.exists():
 #                     break
 #                 time.sleep(1)
 #             daemon = find_daemon()
@@ -380,11 +380,11 @@
 #         Decision: Storage Guarding.
 #         Verifies that DISK_THRESHOLD_HALT prevents any new work from
 #         starting when storage is near saturation."""
-#         usage = get_disk_usage(self.orchestrator.exec_ctx.workspace_dir)
+#         usage = get_disk_usage(self.orchestrator.exec_ctx.app.workspace_dir)
 #         target = DISK_THRESHOLD_BLOCKED + 2
 #         needed = int((usage.total * target / 100) - usage.used)
 
-#         dummy = self.orchestrator.exec_ctx.workspace_dir / ".disk_pressure_sim"
+#         dummy = self.orchestrator.exec_ctx.app.workspace_dir / ".disk_pressure_sim"
 #         try:
 #             if platform.system() == "Linux":
 #                 subprocess.run(["fallocate", "-l", str(needed), str(dummy)], check=True)
@@ -507,7 +507,7 @@
 
 #         for i in range(3):
 #             run_id = f"expired-run-{i}"
-#             path = self.orchestrator.exec_ctx.active_path / "sim:job:exp" / run_id
+#             path = self.orchestrator.exec_ctx.workspace.active_path / "sim:job:exp" / run_id
 #             path.mkdir(parents=True, exist_ok=True)
 
 #             (path / CONFIG_FILENAME).write_bytes(

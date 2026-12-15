@@ -61,9 +61,9 @@ def log_app_context(exec_ctx, app_settings: dict) -> None:
     LOG.debug("app_context.dump", app_context=payload)
 
     try:
-        logs_dir = Path(exec_ctx.workspace_dir) / "logs"
+        logs_dir = Path(exec_ctx.app.workspace_dir) / "logs"
         logs_dir.mkdir(parents=True, exist_ok=True)
-        path = logs_dir / f"app_context.{exec_ctx.env}.json"
+        path = logs_dir / f"app_context.{exec_ctx.app.env}.json"
         path.write_bytes(msgspec.json.format(msgspec.json.encode(payload), indent=2))
     except Exception:
         LOG.exception("Could not write app_context.json")
@@ -89,7 +89,7 @@ class Orchestrator:
         self.janitor = janitor
         self.signals = scanner
 
-        SystemMonitor(self.exec_ctx.workspace_dir)
+        SystemMonitor(self.exec_ctx.app.workspace_dir)
         self._init_services()
         LOG.info("Orchestrator initialized")
 
@@ -97,10 +97,10 @@ class Orchestrator:
         """Start service providers."""
         # Verify standard directories and vaults exist
         for dir_name in ["logs", "FAILED"]:
-            (self.exec_ctx.workspace_dir / dir_name).mkdir(parents=True, exist_ok=True)
+            (self.exec_ctx.app.workspace_dir / dir_name).mkdir(parents=True, exist_ok=True)
 
         try:
-            ServiceFactory.get_provider(self.exec_ctx.provider_config)
+            ServiceFactory.get_provider(self.exec_ctx.app.secret_provider)
         except Exception:
             LOG.exception("Service initialization failed")
             raise
@@ -230,7 +230,8 @@ class Orchestrator:
 
             # Persist config
             config_path = (
-                self.exec_ctx.active_path / f"{task_ref.id_key}:{ctx.run_id}_{CONFIG_FILENAME}"
+                self.exec_ctx.workspace.active_path
+                / f"{task_ref.id_key}:{ctx.run_id}_{CONFIG_FILENAME}"
             )
             config_path.write_bytes(msgspec.json.encode(ctx))
 

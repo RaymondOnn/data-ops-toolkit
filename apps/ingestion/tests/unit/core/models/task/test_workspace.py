@@ -24,7 +24,7 @@ def test_workspace_paths(workspace, exec_ctx):
     THEN they should follow the colon-delimited and hierarchical patterns
     """
     expected_run = (
-        exec_ctx.workspace_dir / "ACTIVE" / "unit_job:unit_ds:2024-01-01" / "run_test_001"
+        exec_ctx.app.workspace_dir / "ACTIVE" / "unit_job:unit_ds:2024-01-01" / "run_test_001"
     )
     assert workspace.run_path == expected_run
     assert workspace.manifest_path == expected_run / "manifest.json"
@@ -39,7 +39,12 @@ def test_get_data_path_formula(workspace, exec_ctx):
     """
     path = workspace.get_data_path("extract")
     expected = (
-        exec_ctx.data_path / "unit_job" / "unit_ds" / "2024-01-01" / "run_test_001" / "extract"
+        exec_ctx.workspace.data_path
+        / "unit_job"
+        / "unit_ds"
+        / "2024-01-01"
+        / "run_test_001"
+        / "extract"
     )
     assert path == expected
 
@@ -99,7 +104,8 @@ def test_relocate_workspace(workspace, exec_ctx):
 
     assert workspace.category == "FAILED"
     assert (
-        Path(new_path_str) == exec_ctx.failed_path / "unit_job:unit_ds:2024-01-01" / "run_test_001"
+        Path(new_path_str)
+        == exec_ctx.workspace.failed_path / "unit_job:unit_ds:2024-01-01" / "run_test_001"
     )
     assert not old_path.exists()
     assert Path(new_path_str).exists()
@@ -123,8 +129,8 @@ def test_purge_recursive_vault(workspace, exec_ctx):
     assert not data_path.exists()
     # Recursive Check: Because we were the only run, the whole tree up
     # to 'data/' should be gone
-    assert not (exec_ctx.data_path / "unit_job").exists()
-    assert exec_ctx.data_path.exists()  # Root data dir should remain
+    assert not (exec_ctx.workspace.data_path / "unit_job").exists()
+    assert exec_ctx.workspace.data_path.exists()  # Root data dir should remain
 
 
 def test_create_symlink_relative(workspace):

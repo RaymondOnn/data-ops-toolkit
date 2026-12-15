@@ -60,7 +60,7 @@ class DaemonJanitor:
 
     def _evict_triggered_run(self, record: "TaskStateView", run_id: str, reason: str) -> bool:
         """Evict a run that has been triggered (has workspace)."""
-        folder = self.janitor.exec_ctx.active_path / run_id
+        folder = self.janitor.exec_ctx.workspace.active_path / run_id
         if not folder.exists():
             folders = [f for f in self.janitor.scan_task_folders() if f.name == run_id]
             folder = folders[0] if folders else folder
@@ -108,7 +108,9 @@ class DaemonJanitor:
             run_id=run_id,
         )
 
-        pending_config = self.exec_ctx.active_path / f"{identity.key}:{run_id}_{CONFIG_FILENAME}"
+        pending_config = (
+            self.exec_ctx.workspace.active_path / f"{identity.key}:{run_id}_{CONFIG_FILENAME}"
+        )
         if pending_config.exists():
             try:
                 pending_config.unlink()
@@ -124,7 +126,7 @@ class DaemonJanitor:
         # effective_dry_run = dry_run if dry_run is not None else self.is_dry_run
         recovered = []
 
-        failed_folders = list(self.janitor.scan_task_folders([self.exec_ctx.failed_path]))
+        failed_folders = list(self.janitor.scan_task_folders([self.exec_ctx.workspace.failed_path]))
         if not failed_folders:
             return recovered
 

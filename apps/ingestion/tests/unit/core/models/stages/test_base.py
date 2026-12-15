@@ -13,7 +13,7 @@ class MockStage(Activity):
 @pytest.fixture
 def task_mock():
     task = MagicMock()
-    task.exec_ctx.workspace_dir = "/tmp"
+    task.exec_ctx.app.workspace_dir = "/tmp"
     return task
 
 

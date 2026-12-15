@@ -66,7 +66,7 @@ class DaemonState:
     def _fetch_records(self) -> dict[str, TaskRecord]:
         """Execute SQL and convert results to TaskRecord dictionary."""
         records = {}
-        scheduled = self.exec_ctx.metastore().state
+        scheduled = self.exec_ctx.app.metastore()().state
 
         for df in scheduled.fetch_daemon_task_records():
             with pl.Config(tbl_cols=-1):

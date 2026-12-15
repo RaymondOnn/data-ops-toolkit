@@ -87,7 +87,7 @@ class DaemonRuntime:
         self.orchestrator.preflight_check()
 
         # Setup scheduler
-        tz_name = self.exec_ctx.timezone or pendulum.local_timezone().name
+        tz_name = self.exec_ctx.app.timezone or pendulum.local_timezone().name
         self._scheduler = BackgroundScheduler(
             timezone=ZoneInfo(tz_name),
             executors={"default": ThreadPoolExecutor(max_workers=4)},
@@ -123,7 +123,7 @@ class DaemonRuntime:
         # Initial poll
         self._poll_and_trigger()
 
-        LOG.info(f"Daemon started | env={self.exec_ctx.env}")
+        LOG.info(f"Daemon started | env={self.exec_ctx.app.env}")
 
         try:
             while True:

@@ -55,10 +55,10 @@ class Doctor:
     def _check_disk_space(self) -> bool:
         """Check available disk space."""
         try:
-            usage = get_disk_usage(self.exec_ctx.workspace_dir)
+            usage = get_disk_usage(self.exec_ctx.app.workspace_dir)
             LOG.info(
                 f"✅ Disk: {usage.free_gb:.2f}GB free ({usage.percent:.2f}% used) "
-                f"on {self.exec_ctx.workspace_dir}"
+                f"on {self.exec_ctx.app.workspace_dir}"
             )
             return True
         except Exception:
@@ -67,8 +67,8 @@ class Doctor:
 
     def _get_managed_paths(self) -> Iterable[Path]:
         """Yield all managed paths for validation."""
-        yield from self.exec_ctx.get_managed_directories()
-        yield self.exec_ctx.lock_file
+        yield from self.exec_ctx.workspace.managed_directories()
+        yield self.exec_ctx.workspace.lock_file
 
         for pex in [self.exec_ctx.code_pex_path, self.exec_ctx.deps_pex_path]:
             if pex:
@@ -184,7 +184,7 @@ class Doctor:
             if missing:
                 LOG.error(f"❌ app.yaml missing: {', '.join(missing)}")
                 return False
-            LOG.info(f"✅ app.yaml valid (env={self.exec_ctx.env})")
+            LOG.info(f"✅ app.yaml valid (env={self.exec_ctx.app.env})")
             return True
         except Exception:
             LOG.exception("❌ app.yaml error")

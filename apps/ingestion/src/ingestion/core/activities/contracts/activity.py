@@ -104,19 +104,10 @@ class Activity(
             raise RuntimeError(f"Activity '{self.type}' has no config (config_class is not set)")
         return self._config
 
-    # def get_meta_repo(self, workspace: "TaskWorkspace") -> Any:
-    #     """Retrieves or reuses the process-cached Metastore for the task."""
-    #     if self._meta_repo is not None:
-    #         return self._meta_repo
-    #     from ingestion.services.metastore.base import Metastore
-
-    #     # ServiceFactory hashes metadata_config and reuses the worker-level instance
-    #     return Metastore(**workspace.exec_ctx.metadata_db_config)
-
     @staticmethod
     def _check_disk_space(step_id: str, system: SystemMonitor) -> None:
         """Verify sufficient disk space before execution."""
-        # system: Any = self._health_checker or SystemMonitor(task.exec_ctx.workspace_dir)
+        # system: Any = self._health_checker or SystemMonitor(task.exec_ctx.app.workspace_dir)
 
         if system.is_disk_blocked():
             health = system.report

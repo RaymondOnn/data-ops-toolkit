@@ -41,7 +41,7 @@ class TriggerManager:
             LOG.debug("Shutdown active - skipping trigger evaluation")
             return []
 
-        now = current_timestamp(timezone=self.exec_ctx.timezone, naive=STRIP_TZ_FOR_DB)
+        now = current_timestamp(timezone=self.exec_ctx.app.timezone, naive=STRIP_TZ_FOR_DB)
 
         decisions = []
         for record in job_records:
@@ -99,7 +99,8 @@ class TriggerManager:
 
         run_path = self.exec_ctx.get_run_path(identity)
         pending_path = (
-            self.exec_ctx.active_path / f"{identity.key}:{record.run_id}_{CONFIG_FILENAME}"
+            self.exec_ctx.workspace.active_path
+            / f"{identity.key}:{record.run_id}_{CONFIG_FILENAME}"
         )
         if run_path.exists():
             return load_context(run_path)

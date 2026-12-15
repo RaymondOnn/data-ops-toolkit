@@ -34,7 +34,7 @@ from ingestion.utils.dates import end_of_day_timestamp
 from ingestion.utils.exceptions import (
     OutOfDiskSpace,
     RollbackRequired,
-    TryAgainLater,
+    ServiceUnavailable,
 )
 
 if TYPE_CHECKING:
@@ -502,11 +502,13 @@ class TaskManager:
                     )
                 case (
                     ExceptionContext(type=OutOfDiskSpace.__name__)
-                    | ExceptionContext(type=TryAgainLater.__name__)
+                    | ExceptionContext(type=ServiceUnavailable.__name__)
                 ):
                     resolution = BlockedOutcome().evaluate(task, workspace, exc_ctx)
-                case _ if is_retryable(workspace, exc_ctx=exc_ctx):
-                    resolution = RetryOutcome().evaluate(task, workspace, exc_ctx)
+                case _ if is_retryable(workspace, exc_ctx=exc_ctx, policy=self.exec_ctx.app.retry):
+                    resolution = RetryOutcome(self.exec_ctx.app.retry).evaluate(
+                        task, workspace, exc_ctx
+                    )
                 case _:
                     resolution = FailedOutcome().evaluate(task, workspace, exc_ctx)
         except Exception as exc:

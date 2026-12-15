@@ -63,7 +63,7 @@
 #         if not folder or not folder.exists():
 #             from ingestion.utils.common import find_path
 
-#             folder = find_path(self.exec_ctx.workspace_dir, run_id)
+#             folder = find_path(self.exec_ctx.app.workspace_dir, run_id)
 
 #         if not folder or not folder.exists():
 #             raise FileNotFoundError(f"Run {run_id} not found")

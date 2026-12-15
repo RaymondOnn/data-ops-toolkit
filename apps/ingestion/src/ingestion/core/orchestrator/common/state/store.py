@@ -78,7 +78,7 @@ class StateStore:
                 LOG.debug("Record already exists, skipping", run_id=run_id)
                 return self.records[run_id]
 
-            now = current_timestamp(timezone=self.exec_ctx.timezone, naive=STRIP_TZ_FOR_DB)
+            now = current_timestamp(timezone=self.exec_ctx.app.timezone, naive=STRIP_TZ_FOR_DB)
 
             record = TaskRecord(
                 JOB_ID=task_identity.job_id,
@@ -138,7 +138,7 @@ class StateStore:
     #             **update_dict,
     #             "LAST_UPDATED_AT_TS_LC": to_ch_datetime(
     #                 current_timestamp(
-    #                     timezone=self.exec_ctx.timezone, naive=STRIP_TZ_FOR_DB
+    #                     timezone=self.exec_ctx.app.timezone, naive=STRIP_TZ_FOR_DB
     #                 )
     #             ),
     #         }
