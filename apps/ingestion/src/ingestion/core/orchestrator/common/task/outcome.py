@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+import traceback
 from typing import TYPE_CHECKING, Any, Protocol, Self, runtime_checkable
 
 import msgspec
@@ -33,13 +34,15 @@ from ingestion.utils.constants import STRIP_TZ_FOR_DB
 from ingestion.utils.dates import epoch_to_iso
 from ingestion.utils.exceptions import (
     OutOfDiskSpace,
-    # RollbackRequired,
+    RollbackRequired,
     ServiceUnavailable,
     TryAgainLater,
 )
 
 if TYPE_CHECKING:
-    from resilience.policy import RetryPolicy
+    from collections.abc import Callable
+
+    from resilience.retry.policy import RetryPolicy
 
     from ingestion.core.orchestrator.common.task.types import TaskMetadata, TaskResult
     from ingestion.extras.quarantine.types import QuarantineResult
@@ -489,4 +492,79 @@ class RollbackOutcome:
             remarks=f"Rolled back task to step {target_step_id}",
             signal=TaskSignal.SYNC,
             re_enqueue=True,
+        )
+
+
+def resolve_outcome(
+    task: Task,
+    workspace: TaskWorkspace,
+    result: TaskResult,
+    *,
+    retry_policy: RetryPolicy,
+    load_cached_metadata: Callable[[], TaskMetadata],
+) -> OutcomeResolution:
+    """Classifies a worker result and returns the resolution to apply.
+
+    Each outcome handler writes the task manifest as part of `evaluate`; this
+    function only chooses which handler runs. Any crash while resolving falls
+    back to FailedOutcome so a bad result can never leave a task unresolved.
+
+    Args:
+        task: The task the worker just finished a step for.
+        workspace: The task's workspace, where manifests are read and written.
+        result: The worker's TaskResult.
+        retry_policy: Decides whether a transient error may be retried.
+        load_cached_metadata: Lazily loads the task's hot-cache metadata. Only
+            the rollback path needs it, so it is not read for other outcomes.
+    """
+    # Local import: ingestion.extras.quarantine.types is only imported under
+    # TYPE_CHECKING at module level, so keep the runtime import out of load time.
+    from ingestion.extras.quarantine.types import QuarantineThresholdExceeded
+
+    exc_ctx = ExceptionContext.from_result(result)
+
+    try:
+        resolution: OutcomeResolution
+        match exc_ctx:
+            case None:
+                manifest = TaskManifestFile.load(workspace)
+                view = TaskManifestView(manifest)
+                step_id = task.task_ref.step_id or task.target_step_id
+                payload = view.get_payload_for_step(step_id)
+                quarantine = getattr(payload, "quarantine", None) if payload else None
+
+                if quarantine and quarantine.quarantined_rows > 0:
+                    resolution = QuarantineOutcome().evaluate(
+                        task, workspace, quarantine=quarantine
+                    )
+                elif is_complete(task, workspace):
+                    resolution = SuccessOutcome().evaluate(task, workspace)
+                else:
+                    resolution = ProgressOutcome().evaluate(task, workspace, None)
+            case ExceptionContext(type=QuarantineThresholdExceeded.__name__):
+                resolution = QuarantineOutcome().evaluate(task, workspace, exc_ctx=exc_ctx)
+            case ExceptionContext(type=RollbackRequired.__name__):
+                resolution = RollbackOutcome().evaluate(
+                    task, workspace, exc_ctx, load_cached_metadata()
+                )
+            case (
+                ExceptionContext(type=OutOfDiskSpace.__name__)
+                | ExceptionContext(type=ServiceUnavailable.__name__)
+            ):
+                resolution = BlockedOutcome().evaluate(task, workspace, exc_ctx)
+            case _ if is_retryable(workspace, exc_ctx=exc_ctx, policy=retry_policy):
+                resolution = RetryOutcome(retry_policy).evaluate(task, workspace, exc_ctx)
+            case _:
+                resolution = FailedOutcome().evaluate(task, workspace, exc_ctx)
+        return resolution
+    except Exception as exc:
+        LOG.exception(f"Outcome resolution crashed for run {task.run_id}; falling back to FAILED")
+        return FailedOutcome().evaluate(
+            task,
+            workspace,
+            ExceptionContext(
+                type="OutcomeResolutionError",
+                message=f"{type(exc).__name__}: {exc}",
+                traceback=traceback.format_exc(),
+            ),
         )

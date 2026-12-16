@@ -19,7 +19,7 @@ from typing import Any
 
 from loguru import logger
 from msgspec import Struct, field
-from resilience.policy import RetryPolicy
+from resilience.retry.policy import RetryPolicy
 
 from ingestion.core.activities.quarantine import QuarantineContext
 from ingestion.core.models.task.types import TaskIdentity

@@ -8,15 +8,29 @@ from loguru import logger
 from utils.dates import current_timestamp, parse_timestamp
 
 from ingestion.core.contexts.task import TaskContext, load_context
-from ingestion.core.models.states import ExpiredState
 from ingestion.core.models.task.status import ExecutionStatus
 from ingestion.core.models.task.types import TaskIdentity
 from ingestion.utils.constants import CONFIG_FILENAME, STRIP_TZ_FOR_DB
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from ingestion.core.orchestrator.contracts.state import TaskStateView
 
 LOG = logger
+
+
+def is_expired(record: "TaskStateView", now: "datetime") -> bool:
+    """True if a snapshot task is past its expiration threshold.
+
+    Only snapshot tasks that carry an `expiration_threshold` can expire, and a
+    task that has already reached a terminal status never does.
+    """
+    if not record.is_snapshot or not record.expiration_threshold:
+        return False
+    if ExecutionStatus(record.status).is_terminal:
+        return False
+    return now > parse_timestamp(record.expiration_threshold, naive=STRIP_TZ_FOR_DB)
 
 
 class TriggerDecision(msgspec.Struct):
@@ -49,7 +63,7 @@ class TriggerManager:
                 continue
 
             # Check purge conditions (expiry policy)
-            if self._should_purge(record):
+            if self._should_purge(record, now):
                 context = self._try_load_context(record)
                 decisions.append(
                     TriggerDecision(
@@ -75,13 +89,12 @@ class TriggerManager:
 
         return decisions
 
-    def _should_purge(self, record: "TaskStateView") -> bool:
+    def _should_purge(self, record: "TaskStateView", now: "datetime") -> bool:
         """Check if job should be purged based on temporal expiry policies."""
-        return ExpiredState.matches(task=None, record=record, exec_ctx=self.exec_ctx)
+        return is_expired(record, now)
 
     def _should_trigger(self, record: "TaskStateView", now) -> bool:
-        """Check if job should be triggered based on its type."""
-        # 1. Check scheduled time
+        """Check if the job's scheduled time has arrived."""
         scheduled = parse_timestamp(record.scheduled_at, naive=STRIP_TZ_FOR_DB)
         return now >= scheduled
 

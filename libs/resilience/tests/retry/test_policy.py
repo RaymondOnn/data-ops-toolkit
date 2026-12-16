@@ -1,6 +1,6 @@
 import msgspec
 import pytest
-from resilience.policy import RetryPolicy
+from resilience.retry.policy import RetryPolicy
 
 P = RetryPolicy(max_retries=3, min_backoff=30, max_backoff=600)
 

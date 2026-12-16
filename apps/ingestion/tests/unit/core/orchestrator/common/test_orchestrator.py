@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 from ingestion.core.models.task import TaskSignal
 from ingestion.core.orchestrator.common.orchestrator import Orchestrator
-from ingestion.core.orchestrator.common.task.types import TaskCompletion
+from ingestion.core.orchestrator.common.task.types import TaskTransition
 
 
 class TestOrchestratorReconciliation:
@@ -45,8 +45,8 @@ class TestOrchestratorReconciliation:
         workspace = MagicMock()
         workspace.path = "/tmp/workspace/active/run_123"
 
-        completion = TaskCompletion(task=task, workspace=workspace, signal=TaskSignal.DONE)
-        task_manager.process_completed_steps.return_value = [completion]
+        transition = TaskTransition(task=task, workspace=workspace, signal=TaskSignal.DONE)
+        task_manager.process_completed_steps.return_value = [transition]
 
         orchestrator.reconcile_tasks()
 
@@ -66,8 +66,8 @@ class TestOrchestratorReconciliation:
         workspace = MagicMock()
         workspace.path = "/tmp/workspace/active/run_456"
 
-        completion = TaskCompletion(task=task, workspace=workspace, signal=TaskSignal.SYNC)
-        task_manager.process_completed_steps.return_value = [completion]
+        transition = TaskTransition(task=task, workspace=workspace, signal=TaskSignal.SYNC)
+        task_manager.process_completed_steps.return_value = [transition]
 
         orchestrator.reconcile_tasks()
 
@@ -82,7 +82,7 @@ class TestOrchestratorReconciliation:
         WHEN submit_tasks runs.
         THEN the orchestrator reconciles completed tasks and dispatches pending work.
         """
-        orchestrator, state_hub, task_manager, janitor = mock_components
+        orchestrator, _, task_manager, _ = mock_components
         task_manager.process_completed_steps.return_value = []
 
         orchestrator.submit_tasks()

@@ -1,6 +1,5 @@
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-import ray
 from loguru import logger
 
 from ingestion.core.orchestrator.common.cache import TaskCache
@@ -9,9 +8,6 @@ from ingestion.core.orchestrator.contracts.policies import (
     AdmissionPolicy,
     MaintenancePolicy,
 )
-
-if TYPE_CHECKING:
-    from ingestion.core.contexts.execution import ExecutionContext
 
 LOG = logger
 
@@ -30,8 +26,7 @@ class OverwriteAdmission(AdmissionPolicy):
         Args:
             cache: The task metadata cache.
             lock: Reentrant lock for cache atomicity.
-            task_ref: Reference for the new task.
-            metadata: Metadata associated with the new task.
+            task_meta: Metadata for the new task, including its identity.
 
         Returns:
             bool: Always True, as it forcefully admits the task.
@@ -61,28 +56,9 @@ class OverwriteAdmission(AdmissionPolicy):
 
 
 class NoOpMaintenance(MaintenancePolicy):
-    """Minimal maintenance policy for synchronous execution modes."""
+    """Maintenance policy for synchronous (trigger) runs: there is nothing to reclaim.
 
-    def run(
-        self,
-        cache: TaskCache,
-        lock: Any,
-        active_tasks: dict[str, ray.ObjectRef],
-        exec_ctx: "ExecutionContext",
-    ) -> list[TaskMetadata] | None:
-        """Performs basic resource reclamation without active self-healing.
-
-        Args:
-            cache: The task metadata cache.
-            lock: Reentrant lock for cache operations.
-            active_refs: Mapping of Ray ObjectRefs to cache keys.
-            compute: The compute resource manager.
-            exec_ctx: Global application settings.
-
-        Decision: Foreground Ownership.
-        In Trigger mode, the foreground loop manages task transitions and
-        timeouts. The background maintenance thread is restricted to
-        cleaning up Ray handles (`active_refs`) to prevent resource
-        exhaustion, while leaving state transitions to the primary
-        execution thread.
-        """
+    The foreground loop owns state transitions and timeouts. Subclassing the
+    protocol explicitly satisfies the type checker and inherits its no-op
+    `run` and `resume`.
+    """

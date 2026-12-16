@@ -6,7 +6,6 @@ add one ``@_register(...)`` function — ``build_where_clause`` never changes.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from functools import wraps
@@ -14,6 +13,7 @@ from typing import Any
 
 from ingestion.extras.checkpoints.checkpoint import Checkpoint, CheckpointType
 from loguru import logger
+from msgspec import Struct
 from utils.dates import parse_timestamp
 
 DATE_FMT = "%Y-%m-%d"
@@ -32,8 +32,7 @@ class FilterScope(StrEnum):
 
 
 # ── dispatch ──────────────────────────────────────────────────────────────
-@dataclass(frozen=True, slots=True)
-class WhereContext:
+class WhereContext(Struct, frozen=True):
     """Everything a strategy may need. Add fields here, not to every signature."""
 
     checkpoint: Checkpoint
