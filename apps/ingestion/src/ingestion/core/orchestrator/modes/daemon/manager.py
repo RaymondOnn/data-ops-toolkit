@@ -1,3 +1,5 @@
+import time
+from pathlib import Path
 from typing import Any
 
 import ray
@@ -5,7 +7,6 @@ from loguru import logger
 
 from ingestion.core.contexts.execution import ExecutionContext
 from ingestion.core.contexts.task import START_STEP_ID
-from ingestion.core.models.states import ZombieState
 from ingestion.core.models.task import (
     ExecutionStatus,
 )
@@ -15,9 +16,13 @@ from ingestion.core.orchestrator.contracts.policies import (
     AdmissionPolicy,
     MaintenancePolicy,
 )
-from ingestion.utils.constants import CACHE_TASK_NAMESPACE
+from ingestion.utils.common import find_path
+from ingestion.utils.constants import CACHE_TASK_NAMESPACE, MANIFEST_FILENAME
 
 LOG = logger
+
+# A task is only a zombie once both its heartbeat and its manifest have been silent this long.
+ZOMBIE_GRACE_SECS = 300
 
 
 class DenyDuplicateAdmission(AdmissionPolicy):
@@ -34,8 +39,7 @@ class DenyDuplicateAdmission(AdmissionPolicy):
         Args:
             cache: The task metadata cache backend.
             lock: Reentrant lock for cache atomicity.
-            task_ref: Reference for the new task containing identity.
-            metadata: Metadata associated with the new task.
+            task_meta: Metadata for the new task, including its identity.
 
         Returns:
             bool: True if the task was admitted, False if rejected.
@@ -76,6 +80,41 @@ class DenyDuplicateAdmission(AdmissionPolicy):
         return True
 
 
+def is_zombie(
+    metadata: TaskMetadata,
+    active_tasks: dict[str, ray.ObjectRef],
+    exec_ctx: ExecutionContext,
+) -> bool:
+    """True if a DISPATCHED/RUNNING task has silently died.
+
+    A task this process still holds a Ray handle for is never a zombie: if the
+    worker finished or crashed, the completion processor sees the finished ref
+    and resolves it. Flagging it here would race that path and re-queue a task
+    whose completion is about to be applied.
+
+    Otherwise the task must have been silent on both channels:
+    1. its heartbeat is older than ZOMBIE_GRACE_SECS, and
+    2. its manifest has not been modified within ZOMBIE_GRACE_SECS.
+    """
+    if metadata.run_id in active_tasks:
+        return False
+
+    if time.time() - metadata.last_hb < ZOMBIE_GRACE_SECS:
+        return False
+
+    run_path = find_path(exec_ctx.workspace.active_path, metadata.run_id)
+    if run_path and _manifest_is_recent(run_path):
+        return False
+
+    LOG.warning(f"Zombie task detected: {metadata.run_id}")
+    return True
+
+
+def _manifest_is_recent(run_path: Path) -> bool:
+    manifest = run_path / MANIFEST_FILENAME
+    return manifest.exists() and time.time() - manifest.stat().st_mtime < ZOMBIE_GRACE_SECS
+
+
 class ProactiveMaintenance(MaintenancePolicy):
     """Maintenance policy for the Always-On mode that detects and recovers
     stalled tasks.
@@ -114,21 +153,10 @@ class ProactiveMaintenance(MaintenancePolicy):
             if not metadata:
                 continue
 
-            # Delegate to policy rule checking, providing the active Ray future map
-            is_zombie = ZombieState.matches(
-                metadata=metadata,
-                active_tasks=active_tasks,
-                exec_ctx=exec_ctx,
-                cache_key=cache_key,
-            )
-
-            if is_zombie:
+            if is_zombie(metadata, active_tasks, exec_ctx):
                 LOG.warning(f"Recovery triggered for zombie task: {metadata.run_id}")
 
                 with lock:
-                    # Clean up the manager's tracking table for the dead future handle
-                    active_tasks.pop(metadata.run_id, None)
-
                     # Determine where this task should resume
                     resume_step_id = metadata.current_step_id or START_STEP_ID
 

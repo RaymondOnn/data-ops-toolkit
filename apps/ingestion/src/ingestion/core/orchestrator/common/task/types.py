@@ -18,8 +18,8 @@ if TYPE_CHECKING:
     from ingestion.core.models.task import Task, TaskSignal, TaskWorkspace
 
 
-class TaskCompletion(msgspec.Struct, frozen=True):
-    """Represents a finished step execution and its signaled intent."""
+class TaskTransition(msgspec.Struct, frozen=True):
+    """Represents the result of advancing a task through a completed step."""
 
     task: "Task"
     workspace: "TaskWorkspace"

@@ -16,7 +16,6 @@ OmegaConf node reference and no global state is involved.
 import json
 import re
 from collections import ChainMap, defaultdict
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +32,7 @@ from ingestion.utils.constants import (
     STRIP_TZ_FOR_DB,
 )
 from loguru import logger
+from msgspec import Struct
 from omegaconf import DictConfig, OmegaConf
 from utils.dates import current_timestamp
 
@@ -231,8 +231,7 @@ def _node_as_dict(node: DictConfig) -> dict[str, Any]:
     return {str(k): v for k, v in out.items()}
 
 
-@dataclass(frozen=True)
-class Config:
+class Config(Struct, frozen=True):
     """Everything loaded at startup, in dependency order."""
 
     services: DictConfig

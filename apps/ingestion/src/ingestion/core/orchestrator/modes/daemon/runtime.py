@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 from contextlib import suppress
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
@@ -85,6 +86,12 @@ class DaemonRuntime:
     def run(self) -> None:
         """Start the daemon runtime."""
         self.orchestrator.preflight_check()
+
+        # Declare and reconcile persisted work before anything can dispatch. The
+        # daemon is the sole driver of its cache, so tasks still in flight from
+        # the previous run belong to workers that died with it: reclaim them now.
+        report = self.tasks.startup(reclaim_in_flight=True)
+        LOG.info("Startup reconciliation complete", **asdict(report))
 
         # Setup scheduler
         tz_name = self.exec_ctx.app.timezone or pendulum.local_timezone().name
