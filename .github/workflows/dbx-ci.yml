@@ -1,0 +1,56 @@
+name: Databricks CI/CD
+
+on:
+    push:
+        branches: [main, develop]
+    pull_request:
+        branches: [main, develop]
+
+jobs:
+    test:
+        name: Run Unit Tests
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                python-version: "3.11"
+                cache: "pip"
+
+            - name: Install dependencies
+              run: |
+                python -m pip install --upgrade pip
+                pip install pytest pyspark
+
+            - name: Run Pytest Suite
+              run: |
+                pytest -v
+
+    deploy:
+        name: Deploy Databricks Bundle
+        needs: test
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Setup Databricks CLI
+              uses: databricks/setup-databricks-cli@v1
+
+            - name: Validate DABs Configuration
+              run: databricks bundle validate --target default
+              env:
+                DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+                DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+
+            - name: Deploy DABs Bundle to Databricks
+              run: databricks bundle deploy --target default
+              env:
+                DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+                DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}

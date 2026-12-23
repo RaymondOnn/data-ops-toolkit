@@ -1,0 +1,46 @@
+[project]
+name = "transform"
+version = "0.1.0"
+description = ""
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pyspark>=3.5.0",
+    "delta-spark>=3.1.0",
+]
+
+
+[project.scripts]
+ingest = "ingest.__main__:main"
+# sqlgen = "sqlgen.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "src"
+module-name = ["ingest"]
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-ra -q"
+testpaths = [
+    "tests",
+]
+
+
+[tool.importlinter]
+root_packages = ["ingest"]
+
+[[tool.importlinter.contracts]]
+name = "Mini apps are independent"
+type = "independence"
+modules = ["ingest"]
+# When sqlgen is added:
+# modules = ["ingest", "sqlgen"]

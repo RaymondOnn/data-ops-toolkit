@@ -25,7 +25,6 @@ jobs:
       - name: Start Environment
         uses: ./.github/actions/setup-uv
         with:
-          python-version-file: ".python-version"
           uv-version-file: "cicd/uv.version"
 
       - name: Compute base ref

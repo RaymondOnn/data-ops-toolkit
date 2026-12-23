@@ -12,6 +12,7 @@ import "shared.just"             # ← new: brings in sync/verify-docker/clean-w
 # App Submodules
 # -----------------------------------------------------------------------------
 mod ingestion "apps/ingestion/Justfile"
+mod transform "apps/transform/Justfile"
 mod silt "apps/silt/Justfile"
 # mod <new_app> "apps/<new_app>/Justfile"
 

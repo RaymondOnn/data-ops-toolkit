@@ -12,7 +12,6 @@ on:
         description: 'Branch to deploy from'
         type: string
         required: true
-        default: 'main'
       apps:
         description: 'auto | all | comma-separated app names'
         type: string

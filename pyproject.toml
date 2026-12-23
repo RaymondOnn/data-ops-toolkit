@@ -38,6 +38,7 @@ exclude-newer = "7 days" # counter supply chain attacks
 
 [tool.uv.sources] # local workspace packages
 ingestion = { workspace = true }
+transform = { workspace = true }
 utils = { workspace = true }
 errors = { workspace = true }
 file = { workspace = true }
@@ -70,23 +71,7 @@ exclude = [
 # Specify the uv workspace virtual environment
 venvPath = "."
 venv = ".venv"
-# extraPaths = [
-#     "libs/alerts/src",
-#     "libs/api/src",
-#     "libs/clients/src",
-#     "libs/cloud/src",
-#     "libs/database/src",
-#     "libs/file/src",
-#     # "libs/metaclasses/src",
-#     "libs/network/src",
-#     "libs/queues/src",
-#     "libs/resilience/src",
-#     "libs/credentials/src",
-#     "libs/utils/src",
-#     "libs/storage/src",
-#     # add other libs' src directories
-#     "apps/ingestion/src",
-# ]
+
 
 pythonVersion = "3.11"
 typeCheckingMode = "basic" # Keep your original basic mode
@@ -160,6 +145,7 @@ ignore = [
     "PLR0913",
     "COM812",
     "ISC001",   # implicit-str-concatenation
+    "N812",     # lowercase-imported-as-non-lowercase
     "N818",     # error-suffix-on-exception-name
     "TD002",    # missing-todo-author
     "PLC0415",  # import-outside-top-level
@@ -208,7 +194,7 @@ filterwarnings = [
 
 [tool.importlinter]
 root_packages = [
-    "ingestion",
+    "ingestion", "transform",
     "alerts", "api", "credentials", "clients", "cloud", "database",
     "errors", "file", "metaclasses", "queues", "resilience", # "network",
     "storage", "utils",
@@ -219,7 +205,7 @@ exclude_type_checking_imports = true
 name = "Apps on top, libs below"
 type = "layers"
 layers = [
-    "ingestion",
+    "ingestion", "transform",
     "alerts | api | credentials | queues | storage",  # network
     "file",
     "database",
@@ -236,6 +222,7 @@ name = "Apps are independent from each other"
 type = "independence"
 modules = [
     "ingestion",
+    "transform",
     # "rag",
     # "silt",
     # "transform",

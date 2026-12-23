@@ -1,0 +1,94 @@
+name: Deploy Databricks Bundle (Cascading)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [dev, staging, production]
+        required: true
+      branch:
+        type: string
+        required: true
+      commit:
+        type: string
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: ./.github/actions/setup-uv
+        with:
+          package: transform
+      - run: cd apps/transform && uv build --wheel --out-dir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transform-wheel
+          path: apps/transform/dist/*.whl
+
+  deploy-dev:
+    needs: build
+    if: inputs.environment == 'dev' || inputs.environment == 'staging' || inputs.environment == 'production'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: transform-wheel
+          path: apps/transform/dist
+      - uses: databricks/setup-cli@main
+      - name: Validate Bundle
+        run: cd apps/transform && databricks bundle validate --target dev
+      - name: Deploy to Dev
+        run: cd apps/transform && databricks bundle deploy --target dev --auto-approve
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_DEV }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_DEV }}
+
+  deploy-staging:
+    needs: deploy-dev
+    if: inputs.environment == 'staging' || inputs.environment == 'production'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: transform-wheel
+          path: apps/transform/dist
+      - uses: databricks/setup-cli@main
+      - name: Validate Bundle
+        run: cd apps/transform && databricks bundle validate --target staging
+      - name: Deploy to Dev
+        run: cd apps/transform && databricks bundle deploy --target staging --auto-approve
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_DEV }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_DEV }}
+
+  deploy-prod:
+    needs: deploy-staging
+    if: inputs.environment == 'production'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: transform-wheel
+          path: apps/transform/dist
+      - uses: databricks/setup-cli@main
+      - name: Validate Bundle
+        run: cd apps/transform && databricks bundle validate --target prod
+      - name: Deploy to Dev
+        run: cd apps/transform && databricks bundle deploy --target prod
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_DEV }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_DEV }}

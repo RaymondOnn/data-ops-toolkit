@@ -1,0 +1,33 @@
+resources:
+  jobs:
+    ingestion_pipe:
+      name: ingestion-pipe-${bundle.target}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"
+
+      tasks:
+        - task_key: bronze_ingestion
+          environment_key: default
+          python_wheel_task:
+            package_name: ingest
+            entry_point: run
+            parameters:
+              - "--config"
+              - "/Volumes/.../config.json"
+
+          libraries:
+            - whl: ${artifacts.ingest.files[0].path}
+
+                # - task_key: dbt_transformations
+                #     depends_on:
+                #         - task_key: bronze_ingestion
+
+                #     dbt_task:
+                #         project_directory: ${var.dbt_project_directory}
+                #         commands:
+                #         - dbt deps
+                #         - dbt build
+                #         warehouse_id: ${var.warehouse_id}
+                #         catalog: ${var.catalog}

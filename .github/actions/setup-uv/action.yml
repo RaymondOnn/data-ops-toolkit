@@ -57,4 +57,9 @@ runs:
     - name: Sync Project Dependencies
       if: inputs.skip-sync != 'true'
       shell: bash
-      run: uv sync --locked --all-extras --group ci
+      run: |
+        if [ -n "${{ inputs.package }}" ]; then
+          uv sync --package "${{ inputs.package }}"
+        else
+          uv sync --all-groups
+        fi

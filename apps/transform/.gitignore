@@ -1,0 +1,59 @@
+# ==========================================
+# Databricks Asset Bundles (DAB)
+# ==========================================
+.databricks/
+.databrickscfg
+databricks.local.yml
+
+# ==========================================
+# dbt Artifacts & Local Config
+# ==========================================
+target/
+dbt_packages/
+dbt_modules/
+logs/
+
+# Ignore local profiles.yml (use env vars or CI secrets instead)
+profiles.yml
+
+# Keep dbt package lockfile tracked for reproducible builds!
+!package-lock.yml
+
+# ==========================================
+# Python & Packaging (uv / Poetry / Hatch / Setuptools)
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.wheels/
+
+# Virtual Environments
+.venv/
+venv/
+env/
+
+# Testing, Linting & Type Checking
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+
+# ==========================================
+# Local Secrets & Environment Variables
+# ==========================================
+.env
+.env.*
+!.env.example
+
+# ==========================================
+# IDE & OS Files
+# ==========================================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

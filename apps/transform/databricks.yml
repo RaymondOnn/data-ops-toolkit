@@ -1,0 +1,52 @@
+bundle:
+    name: transform
+
+include:
+    - resources/*.yml
+
+
+workspace:
+    host: https://dbc-3d300d34-9191.cloud.databricks.com
+    root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}) # default
+
+
+variables:
+    catalog:
+        description: "The name of the Unity Catalog to use for this bundle"
+        default: catalog
+    schema:
+        description: "The name of the schema to use for this bundle"
+        default: schema
+
+artifacts:
+    ingest:
+        type: whl
+        path: ingest
+        build: uv build --wheel
+
+targets:
+    dev:
+        default: true
+        mode: development
+        variables:
+            catalog: dev_catalog
+            schema: dev_schema
+
+    staging:
+        mode: production
+        workspace:
+            host: https://dbc-3d300d34-9191.cloud.databricks.com
+            root_path: /Shared/.bundle/staging/transform
+        variables:
+            catalog: staging_catalog
+            schema: staging_schema
+
+    prod:
+        mode: production
+        workspace:
+            host: https://dbc-3d300d34-9191.cloud.databricks.com
+            # host: ${env.DATABRICKS_HOST}
+            root_path: /Shared/.bundle/prod/transform
+        variables:
+            catalog: prod_catalog
+            schema: prod_schema
